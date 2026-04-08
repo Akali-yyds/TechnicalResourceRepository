@@ -1,0 +1,9 @@
+node_modules
+.turbo
+.next
+dist
+build
+coverage
+packages/shared/generated
+packages/shared/schemas
+apps/api/.venv

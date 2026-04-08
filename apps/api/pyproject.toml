@@ -1,0 +1,42 @@
+[project]
+name = "technical-resource-api"
+version = "0.1.0"
+description = "Backend API for Technical Resource Repository"
+readme = "README.md"
+authors = [
+    { name = "akali", email = "akaliyyds_pro@163.com" }
+]
+requires-python = ">=3.11"
+dependencies = [
+    "alembic>=1.16.5",
+    "argon2-cffi>=25.1.0",
+    "email-validator>=2.3.0",
+    "fastapi>=0.116.1",
+    "httpx>=0.28.1",
+    "pyjwt>=2.10.1",
+    "pwdlib>=0.3.0",
+    "pydantic>=2.11.3",
+    "pydantic-settings>=2.11.0",
+    "psycopg[binary]>=3.2.12",
+    "sqlalchemy>=2.0.43",
+    "uvicorn[standard]>=0.38.0",
+]
+
+[project.scripts]
+technical-resource-api = "technical_resource_api.main:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=8.4.2",
+    "ruff>=0.13.0",
+]
+
+[build-system]
+requires = ["uv_build>=0.9.21,<0.10.0"]
+build-backend = "uv_build"
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+
+[tool.ruff]
+line-length = 100

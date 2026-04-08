@@ -1,0 +1,29 @@
+{
+  "name": "technical-resource-repository",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "pnpm@10.11.1",
+  "scripts": {
+    "build": "pnpm -r --if-present run build",
+    "contracts:generate": "pnpm --filter @technical-resource-repository/api generate:contracts && pnpm --filter @technical-resource-repository/shared generate:types",
+    "dev": "pnpm --parallel --filter @technical-resource-repository/web --filter @technical-resource-repository/api run dev",
+    "lint": "pnpm -r --if-present run lint",
+    "test": "pnpm -r --if-present run test",
+    "typecheck": "pnpm -r --if-present run typecheck",
+    "dev:web": "pnpm --filter @technical-resource-repository/web dev",
+    "dev:api": "pnpm --filter @technical-resource-repository/api dev",
+    "lint:web": "pnpm --filter @technical-resource-repository/web lint",
+    "lint:api": "pnpm --filter @technical-resource-repository/api lint",
+    "test:api": "pnpm --filter @technical-resource-repository/api test",
+    "api:sync": "pnpm --filter @technical-resource-repository/api sync",
+    "turbo:build": "turbo run build",
+    "turbo:lint": "turbo run lint",
+    "turbo:test": "turbo run test",
+    "turbo:typecheck": "turbo run typecheck"
+  },
+  "devDependencies": {
+    "openapi-typescript": "^7.10.1",
+    "pnpm": "10.11.1",
+    "turbo": "^2.5.8"
+  }
+}

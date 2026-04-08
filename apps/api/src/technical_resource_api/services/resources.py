@@ -1,0 +1,368 @@
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from urllib.parse import urlsplit, urlunsplit
+from uuid import UUID
+
+from sqlalchemy import Select, func, select
+from sqlalchemy.orm import Session, selectinload
+
+from technical_resource_api.models import (
+    Resource,
+    ResourcePublicState,
+    ResourceTagAssignment,
+    Tag,
+    User,
+    UserResourceEntry,
+)
+from technical_resource_api.models.enums import PersonalResourceSourceKind, ResourceType, SourceType, TagFacet
+from technical_resource_api.schemas.resources import (
+    PersonalResourceEntryUpdateRequest,
+    ResourceCreateRequest,
+    ResourceSortOption,
+    ResourceUpdateRequest,
+)
+from technical_resource_api.search import build_search_document
+from technical_resource_api.services.tags import resolve_or_create_tag, slugify_tag
+
+
+@dataclass(slots=True)
+class ResourceListFilters:
+    query: str | None = None
+    resource_types: list[ResourceType] = field(default_factory=list)
+    source_types: list[SourceType] = field(default_factory=list)
+    facet_tags: dict[TagFacet, list[str]] = field(default_factory=dict)
+    sort: ResourceSortOption = ResourceSortOption.RECENT_CREATED
+
+
+def normalize_resource_name(name: str) -> str:
+    return " ".join(name.strip().lower().split())
+
+
+def normalize_source_url(raw_value: str) -> str:
+    value = raw_value.strip()
+    if value.startswith(("http://", "https://")):
+        parsed = urlsplit(value)
+        normalized_path = parsed.path.rstrip("/") or "/"
+        return urlunsplit(
+            (
+                parsed.scheme.lower(),
+                parsed.netloc.lower(),
+                normalized_path,
+                parsed.query,
+                "",
+            )
+        )
+    return value.replace("\\", "/").rstrip("/").lower()
+
+
+def build_resource_load_options() -> tuple:
+    return (
+        selectinload(Resource.public_state),
+        selectinload(Resource.public_tags).selectinload(ResourceTagAssignment.tag),
+    )
+
+
+def build_user_entry_load_options() -> tuple:
+    return (
+        selectinload(UserResourceEntry.resource).selectinload(Resource.public_state),
+        selectinload(UserResourceEntry.resource)
+        .selectinload(Resource.public_tags)
+        .selectinload(ResourceTagAssignment.tag),
+    )
+
+
+def apply_search_filter(
+    *,
+    statement: Select,
+    session: Session,
+    query: str,
+) -> Select:
+    normalized_query = " ".join(query.strip().split())
+    if not normalized_query:
+        return statement
+
+    dialect_name = session.bind.dialect.name if session.bind is not None else ""
+    if dialect_name == "postgresql":
+        search_vector = func.to_tsvector("simple", func.coalesce(Resource.search_document, ""))
+        return statement.where(search_vector.op("@@")(func.plainto_tsquery("simple", normalized_query)))
+
+    return statement.where(Resource.search_document.ilike(f"%{normalized_query}%"))
+
+
+def apply_tag_filters(*, statement: Select, filters: ResourceListFilters) -> Select:
+    for facet, slugs in filters.facet_tags.items():
+        normalized_slugs = sorted({slugify_tag(slug) for slug in slugs if slug.strip()})
+        if not normalized_slugs:
+            continue
+
+        matching_resource_ids = (
+            select(ResourceTagAssignment.resource_id)
+            .join(ResourceTagAssignment.tag)
+            .where(
+                Tag.facet == facet,
+                Tag.slug.in_(normalized_slugs),
+                Tag.is_active.is_(True),
+            )
+            .group_by(ResourceTagAssignment.resource_id)
+            .having(func.count(func.distinct(Tag.slug)) >= len(normalized_slugs))
+        )
+        statement = statement.where(Resource.id.in_(matching_resource_ids))
+    return statement
+
+
+def apply_sorting(*, statement: Select, sort: ResourceSortOption) -> Select:
+    if sort == ResourceSortOption.NAME:
+        return statement.order_by(Resource.normalized_name.asc(), Resource.created_at.desc())
+    if sort == ResourceSortOption.RECENT_UPDATED:
+        return statement.order_by(Resource.updated_at.desc(), Resource.created_at.desc())
+    if sort == ResourceSortOption.RATING:
+        return (
+            statement.outerjoin(UserResourceEntry, UserResourceEntry.resource_id == Resource.id)
+            .group_by(Resource.id)
+            .order_by(func.coalesce(func.avg(UserResourceEntry.rating), 0).desc(), Resource.created_at.desc())
+        )
+    return statement.order_by(Resource.created_at.desc())
+
+
+def list_resources(*, session: Session, filters: ResourceListFilters | None = None) -> list[Resource]:
+    filters = filters or ResourceListFilters()
+    statement: Select[tuple[Resource]] = (
+        select(Resource).options(*build_resource_load_options()).where(Resource.deleted_at.is_(None))
+    )
+
+    if filters.resource_types:
+        statement = statement.where(Resource.resource_type.in_(filters.resource_types))
+    if filters.source_types:
+        statement = statement.where(Resource.source_type.in_(filters.source_types))
+    if filters.query:
+        statement = apply_search_filter(statement=statement, session=session, query=filters.query)
+
+    statement = apply_tag_filters(statement=statement, filters=filters)
+    statement = apply_sorting(statement=statement, sort=filters.sort)
+    return list(session.execute(statement).scalars().unique())
+
+
+def get_resource_by_id(*, session: Session, resource_id: UUID) -> Resource | None:
+    statement: Select[tuple[Resource]] = (
+        select(Resource)
+        .options(*build_resource_load_options())
+        .where(Resource.id == resource_id, Resource.deleted_at.is_(None))
+    )
+    return session.scalar(statement)
+
+
+def get_duplicate_resource(
+    *,
+    session: Session,
+    resource_type,
+    normalized_source_url: str,
+    exclude_resource_id: UUID | None = None,
+) -> Resource | None:
+    statement: Select[tuple[Resource]] = select(Resource).where(
+        Resource.resource_type == resource_type,
+        Resource.normalized_source_url == normalized_source_url,
+        Resource.deleted_at.is_(None),
+    )
+    if exclude_resource_id is not None:
+        statement = statement.where(Resource.id != exclude_resource_id)
+    return session.scalar(statement)
+
+
+def sync_public_tags(
+    *,
+    session: Session,
+    resource: Resource,
+    payloads,
+) -> None:
+    assignments: list[ResourceTagAssignment] = []
+    seen_tag_ids: set[UUID] = set()
+    for payload in payloads:
+        tag = resolve_or_create_tag(session=session, payload=payload)
+        if tag.id in seen_tag_ids:
+            continue
+        seen_tag_ids.add(tag.id)
+        assignments.append(ResourceTagAssignment(tag=tag, is_primary=payload.is_primary))
+    resource.public_tags = assignments
+
+
+def rebuild_resource_search_document(*, resource: Resource) -> None:
+    tag_display_names = [
+        assignment.tag.display_name_zh
+        for assignment in resource.public_tags
+        if assignment.tag is not None and assignment.tag.display_name_zh
+    ]
+    resource.search_document = build_search_document(
+        resource=resource,
+        tag_display_names=tag_display_names,
+    )
+
+
+def create_resource(*, session: Session, payload: ResourceCreateRequest) -> Resource:
+    normalized_locator = normalize_source_url(payload.source_url)
+    duplicate = get_duplicate_resource(
+        session=session,
+        resource_type=payload.resource_type,
+        normalized_source_url=normalized_locator,
+    )
+    if duplicate is not None:
+        raise ValueError("A resource with the same normalized source URL already exists")
+
+    resource = Resource(
+        name=payload.name.strip(),
+        normalized_name=normalize_resource_name(payload.name),
+        aliases=[alias.strip() for alias in payload.aliases if alias.strip()],
+        resource_type=payload.resource_type,
+        source_type=payload.source_type,
+        source_url=payload.source_url.strip(),
+        normalized_source_url=normalized_locator,
+        official_site_url=payload.official_site_url.strip() if payload.official_site_url else None,
+        summary=payload.summary.strip(),
+        technical_overview=payload.technical_overview.strip(),
+        use_cases=payload.use_cases.strip(),
+        advantages=payload.advantages.strip(),
+        limitations=payload.limitations.strip(),
+        pricing_model=payload.pricing_model.strip() if payload.pricing_model else None,
+        platform_support=[item.strip() for item in payload.platform_support if item.strip()],
+        metadata_snapshot={},
+        metadata_enriched=False,
+    )
+    resource.public_state = ResourcePublicState()
+    sync_public_tags(session=session, resource=resource, payloads=payload.public_tags)
+    rebuild_resource_search_document(resource=resource)
+
+    session.add(resource)
+    session.commit()
+    session.refresh(resource)
+
+    return get_resource_by_id(session=session, resource_id=resource.id) or resource
+
+
+def update_resource(*, session: Session, resource: Resource, payload: ResourceUpdateRequest) -> Resource:
+    data = payload.model_dump(exclude_unset=True)
+
+    if "name" in data:
+        resource.name = data["name"].strip()
+        resource.normalized_name = normalize_resource_name(data["name"])
+    if "aliases" in data:
+        resource.aliases = [alias.strip() for alias in data["aliases"] if alias.strip()]
+    if "resource_type" in data:
+        resource.resource_type = data["resource_type"]
+    if "source_type" in data:
+        resource.source_type = data["source_type"]
+    if "source_url" in data:
+        resource.source_url = data["source_url"].strip()
+        resource.normalized_source_url = normalize_source_url(data["source_url"])
+    if "official_site_url" in data:
+        resource.official_site_url = data["official_site_url"].strip() if data["official_site_url"] else None
+    if "summary" in data:
+        resource.summary = data["summary"].strip()
+    if "technical_overview" in data:
+        resource.technical_overview = data["technical_overview"].strip()
+    if "use_cases" in data:
+        resource.use_cases = data["use_cases"].strip()
+    if "advantages" in data:
+        resource.advantages = data["advantages"].strip()
+    if "limitations" in data:
+        resource.limitations = data["limitations"].strip()
+    if "pricing_model" in data:
+        resource.pricing_model = data["pricing_model"].strip() if data["pricing_model"] else None
+    if "platform_support" in data:
+        resource.platform_support = [item.strip() for item in data["platform_support"] if item.strip()]
+    if "public_tags" in data:
+        sync_public_tags(session=session, resource=resource, payloads=payload.public_tags or [])
+
+    duplicate = get_duplicate_resource(
+        session=session,
+        resource_type=resource.resource_type,
+        normalized_source_url=resource.normalized_source_url,
+        exclude_resource_id=resource.id,
+    )
+    if duplicate is not None:
+        raise ValueError("A resource with the same normalized source URL already exists")
+
+    rebuild_resource_search_document(resource=resource)
+    session.commit()
+    session.refresh(resource)
+    return get_resource_by_id(session=session, resource_id=resource.id) or resource
+
+
+def archive_resource(*, session: Session, resource: Resource, is_archived: bool) -> Resource:
+    if resource.public_state is None:
+        resource.public_state = ResourcePublicState()
+    resource.public_state.is_archived = is_archived
+    session.commit()
+    session.refresh(resource)
+    return get_resource_by_id(session=session, resource_id=resource.id) or resource
+
+
+def soft_delete_resource(*, session: Session, resource: Resource) -> None:
+    resource.deleted_at = datetime.now(tz=UTC)
+    session.commit()
+
+
+def save_resource_to_personal_library(
+    *,
+    session: Session,
+    user: User,
+    resource: Resource,
+) -> UserResourceEntry:
+    statement: Select[tuple[UserResourceEntry]] = select(UserResourceEntry).where(
+        UserResourceEntry.user_id == user.id,
+        UserResourceEntry.resource_id == resource.id,
+    )
+    entry = session.scalar(statement)
+    if entry is not None:
+        return entry
+
+    entry = UserResourceEntry(
+        user_id=user.id,
+        resource_id=resource.id,
+        source_kind=PersonalResourceSourceKind.PUBLIC_REFERENCE,
+        private_tags=[],
+    )
+    session.add(entry)
+    session.commit()
+    session.refresh(entry)
+    return entry
+
+
+def get_user_resource_entry(*, session: Session, user: User, resource_id: UUID) -> UserResourceEntry | None:
+    statement: Select[tuple[UserResourceEntry]] = (
+        select(UserResourceEntry)
+        .options(*build_user_entry_load_options())
+        .where(UserResourceEntry.user_id == user.id, UserResourceEntry.resource_id == resource_id)
+    )
+    return session.scalar(statement)
+
+
+def update_user_resource_entry(
+    *,
+    session: Session,
+    entry: UserResourceEntry,
+    payload: PersonalResourceEntryUpdateRequest,
+) -> UserResourceEntry:
+    data = payload.model_dump(exclude_unset=True)
+
+    if "personal_status" in data and data["personal_status"] is not None:
+        entry.personal_status = data["personal_status"]
+    if "personal_note" in data and data["personal_note"] is not None:
+        entry.personal_note = data["personal_note"].strip()
+    if "rating" in data:
+        entry.rating = data["rating"]
+    if "private_tags" in data and data["private_tags"] is not None:
+        entry.private_tags = [item.strip() for item in data["private_tags"] if item.strip()]
+
+    session.commit()
+    session.refresh(entry)
+    return entry
+
+
+def list_user_resources(*, session: Session, user: User) -> list[UserResourceEntry]:
+    statement: Select[tuple[UserResourceEntry]] = (
+        select(UserResourceEntry)
+        .join(UserResourceEntry.resource)
+        .options(*build_user_entry_load_options())
+        .where(UserResourceEntry.user_id == user.id, Resource.deleted_at.is_(None))
+        .order_by(UserResourceEntry.created_at.desc())
+    )
+    return list(session.execute(statement).scalars().unique())

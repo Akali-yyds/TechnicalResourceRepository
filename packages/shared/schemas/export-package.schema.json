@@ -1,0 +1,441 @@
+{
+  "$defs": {
+    "ExportManifestContract": {
+      "additionalProperties": false,
+      "properties": {
+        "package_version": {
+          "title": "Package Version",
+          "type": "string"
+        },
+        "schema_version": {
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "exported_at": {
+          "title": "Exported At",
+          "type": "string"
+        },
+        "source_instance": {
+          "title": "Source Instance",
+          "type": "string"
+        },
+        "files": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Files",
+          "type": "array"
+        }
+      },
+      "required": [
+        "package_version",
+        "schema_version",
+        "exported_at",
+        "source_instance",
+        "files"
+      ],
+      "title": "ExportManifestContract",
+      "type": "object"
+    },
+    "PersonalEntryContract": {
+      "additionalProperties": false,
+      "properties": {
+        "resource_key": {
+          "title": "Resource Key",
+          "type": "string"
+        },
+        "resource_source_kind": {
+          "$ref": "#/$defs/PersonalResourceSourceKind",
+          "default": "owned"
+        },
+        "personal_status": {
+          "$ref": "#/$defs/PersonalResourceStatus",
+          "default": "inbox"
+        },
+        "personal_note": {
+          "default": "",
+          "title": "Personal Note",
+          "type": "string"
+        },
+        "rating": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Rating"
+        },
+        "private_tags": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Private Tags",
+          "type": "array"
+        },
+        "saved_at": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Saved At"
+        }
+      },
+      "required": [
+        "resource_key"
+      ],
+      "title": "PersonalEntryContract",
+      "type": "object"
+    },
+    "PersonalResourceSourceKind": {
+      "enum": [
+        "owned",
+        "public_reference",
+        "imported_snapshot"
+      ],
+      "title": "PersonalResourceSourceKind",
+      "type": "string"
+    },
+    "PersonalResourceStatus": {
+      "enum": [
+        "inbox",
+        "researching",
+        "tested",
+        "adopted",
+        "discarded"
+      ],
+      "title": "PersonalResourceStatus",
+      "type": "string"
+    },
+    "PublicReviewStatus": {
+      "enum": [
+        "draft",
+        "pending",
+        "approved",
+        "rejected"
+      ],
+      "title": "PublicReviewStatus",
+      "type": "string"
+    },
+    "PublicVersionStatus": {
+      "enum": [
+        "current",
+        "needs_review",
+        "superseded"
+      ],
+      "title": "PublicVersionStatus",
+      "type": "string"
+    },
+    "ResourceImportContract": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "normalized_name": {
+          "title": "Normalized Name",
+          "type": "string"
+        },
+        "aliases": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Aliases",
+          "type": "array"
+        },
+        "resource_type": {
+          "$ref": "#/$defs/ResourceType"
+        },
+        "source_type": {
+          "$ref": "#/$defs/SourceType"
+        },
+        "source_url": {
+          "title": "Source Url",
+          "type": "string"
+        },
+        "official_site_url": {
+          "anyOf": [
+            {
+              "format": "uri",
+              "maxLength": 2083,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Official Site Url"
+        },
+        "summary": {
+          "default": "",
+          "title": "Summary",
+          "type": "string"
+        },
+        "technical_overview": {
+          "default": "",
+          "title": "Technical Overview",
+          "type": "string"
+        },
+        "use_cases": {
+          "default": "",
+          "title": "Use Cases",
+          "type": "string"
+        },
+        "advantages": {
+          "default": "",
+          "title": "Advantages",
+          "type": "string"
+        },
+        "limitations": {
+          "default": "",
+          "title": "Limitations",
+          "type": "string"
+        },
+        "pricing_model": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Pricing Model"
+        },
+        "platform_support": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Platform Support",
+          "type": "array"
+        },
+        "metadata_snapshot": {
+          "additionalProperties": true,
+          "title": "Metadata Snapshot",
+          "type": "object"
+        },
+        "metadata_enriched": {
+          "default": false,
+          "title": "Metadata Enriched",
+          "type": "boolean"
+        },
+        "public_tags": {
+          "items": {
+            "$ref": "#/$defs/TagContract"
+          },
+          "title": "Public Tags",
+          "type": "array"
+        },
+        "public_state": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ResourcePublicStateContract"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "name",
+        "normalized_name",
+        "resource_type",
+        "source_type",
+        "source_url"
+      ],
+      "title": "ResourceImportContract",
+      "type": "object"
+    },
+    "ResourcePublicStateContract": {
+      "additionalProperties": false,
+      "properties": {
+        "review_status": {
+          "$ref": "#/$defs/PublicReviewStatus",
+          "default": "draft"
+        },
+        "is_public": {
+          "default": false,
+          "title": "Is Public",
+          "type": "boolean"
+        },
+        "is_featured": {
+          "default": false,
+          "title": "Is Featured",
+          "type": "boolean"
+        },
+        "is_archived": {
+          "default": false,
+          "title": "Is Archived",
+          "type": "boolean"
+        },
+        "display_order": {
+          "default": 0,
+          "title": "Display Order",
+          "type": "integer"
+        },
+        "admin_notes": {
+          "default": "",
+          "title": "Admin Notes",
+          "type": "string"
+        },
+        "version_status": {
+          "$ref": "#/$defs/PublicVersionStatus",
+          "default": "current"
+        }
+      },
+      "title": "ResourcePublicStateContract",
+      "type": "object"
+    },
+    "ResourceType": {
+      "enum": [
+        "repository",
+        "framework",
+        "application",
+        "website",
+        "service",
+        "local_project",
+        "toolkit",
+        "model",
+        "dataset"
+      ],
+      "title": "ResourceType",
+      "type": "string"
+    },
+    "SourceType": {
+      "enum": [
+        "github",
+        "gitlab",
+        "website",
+        "local",
+        "manual",
+        "npm",
+        "pypi",
+        "huggingface",
+        "dockerhub"
+      ],
+      "title": "SourceType",
+      "type": "string"
+    },
+    "TagContract": {
+      "additionalProperties": false,
+      "properties": {
+        "facet": {
+          "$ref": "#/$defs/TagFacet"
+        },
+        "slug": {
+          "title": "Slug",
+          "type": "string"
+        },
+        "display_name_zh": {
+          "title": "Display Name Zh",
+          "type": "string"
+        },
+        "display_name_en": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Display Name En"
+        },
+        "aliases": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Aliases",
+          "type": "array"
+        },
+        "description": {
+          "default": "",
+          "title": "Description",
+          "type": "string"
+        },
+        "is_active": {
+          "default": true,
+          "title": "Is Active",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "facet",
+        "slug",
+        "display_name_zh"
+      ],
+      "title": "TagContract",
+      "type": "object"
+    },
+    "TagFacet": {
+      "enum": [
+        "scenario",
+        "technical",
+        "language",
+        "framework",
+        "dependency",
+        "form",
+        "resource",
+        "platform",
+        "personal_status"
+      ],
+      "title": "TagFacet",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "manifest": {
+      "$ref": "#/$defs/ExportManifestContract"
+    },
+    "resources": {
+      "items": {
+        "$ref": "#/$defs/ResourceImportContract"
+      },
+      "title": "Resources",
+      "type": "array"
+    },
+    "personal_entries": {
+      "items": {
+        "$ref": "#/$defs/PersonalEntryContract"
+      },
+      "title": "Personal Entries",
+      "type": "array"
+    },
+    "tags": {
+      "items": {
+        "$ref": "#/$defs/TagContract"
+      },
+      "title": "Tags",
+      "type": "array"
+    },
+    "meta": {
+      "additionalProperties": true,
+      "title": "Meta",
+      "type": "object"
+    }
+  },
+  "required": [
+    "manifest",
+    "resources",
+    "personal_entries",
+    "tags"
+  ],
+  "title": "ExportBundleContract",
+  "type": "object"
+}

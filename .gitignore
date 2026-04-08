@@ -1,0 +1,27 @@
+# Node / pnpm
+node_modules/
+.pnpm-store/
+.turbo/
+
+# Next.js
+.next/
+out/
+dist/
+
+# Python / uv
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+*.pyc
+
+# Env / local config
+.env
+.env.*
+!.env.example
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

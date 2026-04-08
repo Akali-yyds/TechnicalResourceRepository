@@ -1,0 +1,16 @@
+{
+  "name": "@technical-resource-repository/api",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "db:migrate": "uv run alembic upgrade head",
+    "db:revision": "uv run alembic revision --autogenerate -m",
+    "build": "uv build",
+    "dev": "uv run uvicorn technical_resource_api.main:app --reload --app-dir src --host 127.0.0.1 --port 8000",
+    "generate:contracts": "uv run python scripts/generate_contract_artifacts.py",
+    "lint": "uv run ruff check .",
+    "sync": "uv sync",
+    "test": "uv run pytest",
+    "typecheck": "uv run python -m compileall src"
+  }
+}
