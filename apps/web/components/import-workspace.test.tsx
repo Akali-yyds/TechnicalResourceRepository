@@ -7,7 +7,6 @@ import {
   commitImport,
   commitLibraryImport,
   previewLibraryImport,
-  quickImport,
   validateImport,
 } from "@/lib/api";
 
@@ -31,62 +30,82 @@ vi.mock("@/lib/api", () => ({
   commitImport: vi.fn(),
   commitLibraryImport: vi.fn(),
   previewLibraryImport: vi.fn(),
-  quickImport: vi.fn(),
   validateImport: vi.fn(),
 }));
+
+const promptTemplate = `资源名称：{{name}}
+来源类型：{{source_type}}
+资源链接：{{source_url}}
+补充说明：{{notes}}`;
 
 describe("ImportWorkspace", () => {
   beforeEach(() => {
     vi.mocked(commitImport).mockReset();
     vi.mocked(commitLibraryImport).mockReset();
     vi.mocked(previewLibraryImport).mockReset();
-    vi.mocked(quickImport).mockReset();
     vi.mocked(validateImport).mockReset();
   });
 
-  it("submits the quick import form", async () => {
-    vi.mocked(quickImport).mockResolvedValue({
-      id: "resource-1",
-      name: "FastAPI",
-      normalized_name: "fastapi",
-      resource_type: "framework",
-      source_type: "github",
-      source_url: "https://github.com/fastapi/fastapi",
-      normalized_source_url: "https://github.com/fastapi/fastapi",
-      summary: "A modern API framework",
+  it("generates a prompt from seed information", async () => {
+    render(<ImportWorkspace promptTemplate={promptTemplate} />);
+
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText("资源名称"), "RAGFlow");
+    await user.type(screen.getByLabelText("来源地址"), "https://github.com/infiniflow/ragflow");
+    await user.type(screen.getByLabelText("补充说明"), "用于企业知识库和 RAG 工作流选型。");
+    await user.click(screen.getByRole("button", { name: "生成提示模板" }));
+
+    expect(screen.getByText("提示模板已生成。复制这一份内容发给 LLM 即可。")).toBeInTheDocument();
+    expect(screen.getByText(/资源名称：RAGFlow/)).toBeInTheDocument();
+    expect(screen.getByText(/来源类型：github/)).toBeInTheDocument();
+    expect(screen.getByText(/资源链接：https:\/\/github.com\/infiniflow\/ragflow/)).toBeInTheDocument();
+  });
+
+  it("validates a pasted json payload", async () => {
+    vi.mocked(validateImport).mockResolvedValue({
+      preview: {
+        resource_type: "repository",
+        normalized_name: "ragflow",
+        normalized_source_url: "https://github.com/infiniflow/ragflow",
+        duplicate_detected: false,
+        duplicate_resource_id: null,
+      },
+    });
+
+    render(<ImportWorkspace promptTemplate={promptTemplate} />);
+
+    const user = userEvent.setup();
+    const textarea = screen.getByLabelText("JSON 导入内容");
+    const payload = JSON.stringify({
+      name: "RAGFlow",
+      normalized_name: "ragflow",
       aliases: [],
-      official_site_url: "https://fastapi.tiangolo.com",
+      resource_type: "repository",
+      source_type: "github",
+      source_url: "https://github.com/infiniflow/ragflow",
+      official_site_url: "",
+      summary: "",
       technical_overview: "",
       use_cases: "",
       advantages: "",
       limitations: "",
-      pricing_model: null,
-      platform_support: ["python"],
+      pricing_model: "open_source",
+      platform_support: [],
       metadata_snapshot: {},
       metadata_enriched: false,
-      search_document: "FastAPI",
       public_tags: [],
       public_state: null,
-      created_at: "2026-04-08T10:00:00Z",
-      updated_at: "2026-04-08T10:00:00Z",
-      deleted_at: null,
     });
+    await user.click(textarea);
+    await user.clear(textarea);
+    await user.paste(payload);
+    await user.click(screen.getByRole("button", { name: "先校验并预览" }));
 
-    render(<ImportWorkspace />);
-
-    const user = userEvent.setup();
-    await user.type(screen.getByLabelText("资源名称"), "FastAPI");
-    await user.type(screen.getByLabelText("来源地址"), "https://github.com/fastapi/fastapi");
-    await user.type(screen.getByLabelText("一句话介绍"), "A modern API framework");
-    await user.click(screen.getByRole("button", { name: "提交快速导入" }));
-
-    await screen.findByText("快速导入成功，资源已经写入后端。");
-    expect(quickImport).toHaveBeenCalledWith(
-      expect.objectContaining({
-        name: "FastAPI",
-        source_url: "https://github.com/fastapi/fastapi",
-      }),
-    );
+    await waitFor(() => {
+      expect(validateImport).toHaveBeenCalled();
+    });
+    expect(screen.getByText("JSON 结构校验通过，可以继续预览确认后入库。")).toBeInTheDocument();
+    expect(screen.getByText("规范化名称：ragflow")).toBeInTheDocument();
   });
 
   it("previews a library zip import", async () => {
@@ -99,7 +118,7 @@ describe("ImportWorkspace", () => {
       existing_personal_entry_count: 1,
       items: [
         {
-          resource_key: "framework:https://github.com/example/demo",
+          resource_key: "repository:https://github.com/example/demo",
           name: "Demo",
           duplicate_resource_id: null,
           duplicate_personal_entry: false,
@@ -107,7 +126,7 @@ describe("ImportWorkspace", () => {
       ],
     });
 
-    render(<ImportWorkspace />);
+    render(<ImportWorkspace promptTemplate={promptTemplate} />);
 
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: "ZIP 恢复" }));
@@ -118,7 +137,7 @@ describe("ImportWorkspace", () => {
     await waitFor(() => {
       expect(previewLibraryImport).toHaveBeenCalledWith(file);
     });
-    expect(screen.getByText("导入预览已生成，可以继续执行合并导入。")).toBeInTheDocument();
+    expect(screen.getByText("ZIP 导入预览已生成，可以继续执行合并导入。")).toBeInTheDocument();
     expect(screen.getByText("资源数：2")).toBeInTheDocument();
   });
 });

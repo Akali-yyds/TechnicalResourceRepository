@@ -17,8 +17,8 @@ infra/
 Doc/
   Plan.md
   TODO.md
-references/
-  frontend-template/
+new-react-template/
+  darkchain-main/   # Current frontend visual reference
 ```
 
 ## Tooling
@@ -28,6 +28,7 @@ references/
 - Optional task runner: `turbo` configuration is included for later expansion
 - Backend environment manager: `uv`
 - Frontend framework: `Next.js`
+- Frontend visual reference: `new-react-template/darkchain-main`
 - Backend framework: `FastAPI`
 - Database target: `PostgreSQL`
 

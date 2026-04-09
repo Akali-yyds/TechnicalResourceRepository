@@ -18,7 +18,9 @@ class Settings(BaseSettings):
     access_cookie_samesite: str = "lax"
     csrf_cookie_name: str = "trr_csrf_token"
     csrf_header_name: str = "X-CSRF-Token"
-    cors_origins: list[str] = Field(default_factory=lambda: ["http://localhost:3000"])
+    cors_origins: list[str] = Field(
+        default_factory=lambda: ["http://localhost:3000", "http://127.0.0.1:3000"]
+    )
     github_api_base_url: str = "https://api.github.com"
     github_token: str | None = None
     outbound_request_timeout_seconds: float = 10.0

@@ -1405,7 +1405,21 @@ export interface operations {
     };
     list_my_resources_endpoint_api_resources_mine_get: {
         parameters: {
-            query?: never;
+            query?: {
+                q?: string | null;
+                resource_type?: components["schemas"]["ResourceType"][] | null;
+                source_type?: components["schemas"]["SourceType"][] | null;
+                sort?: components["schemas"]["ResourceSortOption"];
+                personal_status?: components["schemas"]["PersonalResourceStatus"][] | null;
+                scenario_tags?: string[] | null;
+                technical_tags?: string[] | null;
+                language_tags?: string[] | null;
+                framework_tags?: string[] | null;
+                dependency_tags?: string[] | null;
+                form_tags?: string[] | null;
+                resource_tags?: string[] | null;
+                platform_tags?: string[] | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -1419,6 +1433,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiResponse_list_UserResourceSummary__"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

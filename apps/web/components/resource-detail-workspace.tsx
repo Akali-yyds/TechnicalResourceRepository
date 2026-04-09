@@ -11,16 +11,8 @@ import {
   updatePersonalResourceEntry,
   updateResource,
 } from "@/lib/api";
-import type {
-  PersonalResourceStatus,
-  ResourceResponse,
-  UserResourceSummary,
-} from "@/lib/contracts";
-import {
-  formatDateTime,
-  formatFacetLabel,
-  formatPersonalStatusLabel,
-} from "@/lib/utils";
+import type { PersonalResourceStatus, ResourceResponse, UserResourceSummary } from "@/lib/contracts";
+import { formatDateTime, formatFacetLabel, formatPersonalStatusLabel, readCookie } from "@/lib/utils";
 
 const personalStatuses: PersonalResourceStatus[] = [
   "inbox",
@@ -47,7 +39,7 @@ function DetailBlock({
   }
 
   return (
-    <section className="rounded-[28px] border border-white/8 bg-white/4 p-5">
+    <section className="glass-panel p-5">
       <p className="eyebrow mb-3 text-[0.64rem]">{title}</p>
       <p className="text-sm leading-8 text-white/76">{value}</p>
     </section>
@@ -83,6 +75,12 @@ export function ResourceDetailWorkspace({
 
   useEffect(() => {
     let ignore = false;
+
+    if (!readCookie("trr_csrf_token")) {
+      return () => {
+        ignore = true;
+      };
+    }
 
     startTransition(async () => {
       try {
@@ -226,11 +224,11 @@ export function ResourceDetailWorkspace({
 
   return (
     <div className="space-y-6">
-      <section className="animated-entry glass-panel rounded-[36px] p-8" data-delay="1">
+      <section className="animated-entry cut-corner-panel p-8" data-delay="1">
         <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
           <div className="max-w-3xl">
             <p className="eyebrow mb-3 text-[0.68rem]">Resource Detail</p>
-            <h1 className="text-4xl font-semibold text-white">{resource.name}</h1>
+            <h1 className="text-4xl font-semibold text-white sm:text-5xl">{resource.name}</h1>
             <p className="mt-4 text-base leading-8 text-white/66">
               {resource.summary || "这个资源还没有补充摘要。"}
             </p>
@@ -259,7 +257,7 @@ export function ResourceDetailWorkspace({
       <section className="grid gap-6 lg:grid-cols-[1.1fr_0.9fr]">
         <div className="space-y-5">
           {isEditing ? (
-            <section className="surface-panel rounded-[28px] p-5">
+            <section className="surface-panel p-5">
               <p className="eyebrow mb-3 text-[0.64rem]">Quick Edit</p>
               <div className="grid gap-4">
                 <input
@@ -341,7 +339,7 @@ export function ResourceDetailWorkspace({
         </div>
 
         <div className="space-y-5">
-          <section className="animated-entry surface-panel rounded-[28px] p-5" data-delay="2">
+          <section className="animated-entry surface-panel p-5" data-delay="2">
             <p className="eyebrow mb-3 text-[0.64rem]">Actions</p>
             <div className="grid gap-3">
               <button type="button" className="primary-button w-full" disabled={isPending} onClick={handleSaveToLibrary}>
@@ -359,19 +357,19 @@ export function ResourceDetailWorkspace({
             </div>
 
             {message ? (
-              <p className="mt-4 rounded-[20px] border border-emerald-300/18 bg-emerald-300/8 px-4 py-3 text-sm text-emerald-50">
+              <p className="status-note mt-4 text-sm">
                 {message}
               </p>
             ) : null}
 
             {error ? (
-              <p className="mt-4 rounded-[20px] border border-rose-300/18 bg-rose-300/8 px-4 py-3 text-sm text-rose-100">
+              <p className="status-note is-error mt-4 text-sm">
                 {error}
               </p>
             ) : null}
           </section>
 
-          <section className="animated-entry glass-panel rounded-[28px] p-5" data-delay="2">
+          <section className="animated-entry glass-panel p-5" data-delay="2">
             <p className="eyebrow mb-3 text-[0.64rem]">Personal Layer</p>
             {personalEntry && personalDraft ? (
               <div className="space-y-4">
@@ -401,7 +399,7 @@ export function ResourceDetailWorkspace({
                 </select>
                 <textarea
                   className="form-textarea min-h-[160px]"
-                  placeholder="记录你自己的备注、判断、风险提醒或下一步计划"
+                  placeholder="记录自己的备注、判断、风险提醒或下一步计划"
                   value={personalDraft.personal_note}
                   onChange={(event) =>
                     setPersonalDraft((current) =>
@@ -425,19 +423,16 @@ export function ResourceDetailWorkspace({
             )}
           </section>
 
-          <section className="animated-entry surface-panel rounded-[28px] p-5" data-delay="2">
+          <section className="animated-entry surface-panel p-5" data-delay="3">
             <p className="eyebrow mb-3 text-[0.64rem]">Meta</p>
             <div className="space-y-3 text-sm leading-7 text-white/72">
               <p>官方站点：{resource.official_site_url ?? "未填写"}</p>
               <p>定价模型：{resource.pricing_model ?? "未填写"}</p>
-              <p>
-                平台支持：
-                {resource.platform_support.length ? resource.platform_support.join(" / ") : "未填写"}
-              </p>
+              <p>平台支持：{resource.platform_support.length ? resource.platform_support.join(" / ") : "未填写"}</p>
               <p>规范化地址：{resource.normalized_source_url}</p>
               <p>元数据补全：{resource.metadata_enriched ? "已完成" : "待补全"}</p>
               {lastError ? (
-                <p className="text-amber-100/90">
+                <p className="text-white/76">
                   最近一次补全失败：{lastError.provider ?? "unknown"} / {lastError.message}
                   {lastError.retry_after ? ` / retry-after: ${lastError.retry_after}` : ""}
                 </p>
@@ -445,7 +440,7 @@ export function ResourceDetailWorkspace({
             </div>
           </section>
 
-          <section className="animated-entry glass-panel rounded-[28px] p-5" data-delay="3">
+          <section className="animated-entry glass-panel p-5" data-delay="3">
             <p className="eyebrow mb-3 text-[0.64rem]">Public Tags</p>
             <div className="flex flex-wrap gap-2">
               {resource.public_tags?.length ? (
@@ -460,7 +455,7 @@ export function ResourceDetailWorkspace({
             </div>
           </section>
 
-          <section className="animated-entry surface-panel rounded-[28px] p-5" data-delay="3">
+          <section className="animated-entry surface-panel p-5" data-delay="4">
             <p className="eyebrow mb-3 text-[0.64rem]">Metadata Snapshot</p>
             <pre className="overflow-x-auto rounded-[20px] border border-white/8 bg-black/20 p-4 text-xs leading-6 text-white/68">
               <code>{JSON.stringify(resource.metadata_snapshot, null, 2)}</code>

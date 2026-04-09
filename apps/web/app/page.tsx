@@ -11,25 +11,30 @@ export default async function Home() {
     getTags({ is_active: true }),
   ]);
 
-  const resources = resourcesResponse?.data?.slice(0, 3) ?? [];
+  const resources = resourcesResponse?.data?.slice(0, 4) ?? [];
   const tags = tagsResponse?.data?.slice(0, 8) ?? [];
-  const hasApiConnection = Boolean(resourcesResponse || tagsResponse);
+  const totalResources = resourcesResponse?.meta?.total ?? resources.length;
+  const totalTags = tagsResponse?.meta?.total ?? tags.length;
+  const hasConnection = Boolean(resourcesResponse || tagsResponse);
 
   return (
     <div className="space-y-8">
-      <section className="animated-entry relative overflow-hidden rounded-[36px] border border-white/10 bg-[linear-gradient(135deg,rgba(11,24,33,0.92),rgba(8,18,28,0.76))] px-6 py-10 shadow-[0_40px_120px_rgba(0,0,0,0.35)] sm:px-8 lg:px-10" data-delay="1">
-        <div className="absolute inset-y-0 right-[-10%] hidden w-[48%] rounded-full bg-emerald-300/10 blur-3xl lg:block" />
-        <div className="absolute bottom-[-4rem] right-[16%] hidden h-64 w-64 rounded-full border border-emerald-200/10 bg-emerald-300/8 blur-2xl lg:block" />
+      <section
+        className="animated-entry cut-corner-panel overflow-hidden px-6 py-10 sm:px-8 xl:px-10 xl:py-12"
+        data-delay="1"
+      >
+        <div className="absolute inset-y-0 right-[-8%] w-[32%] rounded-full bg-white/6 blur-3xl" />
+        <div className="absolute bottom-[-10rem] left-[44%] h-64 w-64 rounded-full border border-white/6 bg-white/4 blur-3xl" />
 
-        <div className="relative grid gap-8 lg:grid-cols-[1.15fr_0.85fr] lg:items-end">
+        <div className="relative grid gap-8 xl:grid-cols-[1.25fr_0.75fr] xl:items-end">
           <div className="space-y-6">
-            <p className="eyebrow text-[0.72rem]">P0 Frontend Workspace</p>
-            <div className="max-w-3xl space-y-4">
-              <h1 className="text-4xl font-semibold tracking-tight text-white sm:text-5xl lg:text-6xl">
-                把资源管理、检索、导入和个人库收进同一个前端工作台。
+            <p className="eyebrow text-[0.72rem]">Monochrome Workspace</p>
+            <div className="max-w-4xl space-y-4">
+              <h1 className="text-4xl font-semibold tracking-tight text-white sm:text-5xl xl:text-7xl">
+                把技术资源的收集、筛选、沉淀和个人判断，放进一个真正可工作的仓库界面。
               </h1>
-              <p className="max-w-2xl text-base leading-8 text-white/68 sm:text-lg">
-                前端现在已经正式接上后端接口，不再只是模板展示页。首页承担发现入口，资源页负责检索，导入页负责录入，个人库页负责闭环验证。
+              <p className="max-w-3xl text-base leading-8 text-white/66 sm:text-lg">
+                这一版界面收紧成黑白主调，减少装饰性玻璃效果，把空间还给信息密度、检索效率和页面层次。
               </p>
             </div>
 
@@ -40,38 +45,44 @@ export default async function Home() {
               <Link href="/import" className="ghost-button">
                 打开导入工作台
               </Link>
-              <Link href="/auth" className="ghost-button">
-                建立登录会话
+              <Link href="/library" className="ghost-button">
+                查看个人库
               </Link>
             </div>
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-3 lg:grid-cols-1">
+          <div className="grid gap-4 md:grid-cols-3 xl:grid-cols-1">
             <div className="glass-panel rounded-[28px] p-5">
-              <p className="text-xs uppercase tracking-[0.24em] text-emerald-200/75">资源</p>
-              <p className="mt-3 text-4xl font-semibold text-white">{resourcesResponse?.meta?.total ?? resources.length}</p>
-              <p className="mt-2 text-sm leading-7 text-white/58">最近新增资源会优先出现在这里。</p>
+              <p className="eyebrow mb-3 text-[0.62rem]">Resources</p>
+              <p className="text-4xl font-semibold text-white">{totalResources}</p>
+              <p className="mt-3 text-sm leading-7 text-white/58">
+                资源列表、详情、个人层操作和导出恢复都已经进入同一条实际链路。
+              </p>
             </div>
             <div className="glass-panel rounded-[28px] p-5">
-              <p className="text-xs uppercase tracking-[0.24em] text-cyan-200/75">标签</p>
-              <p className="mt-3 text-4xl font-semibold text-white">{tagsResponse?.meta?.total ?? tags.length}</p>
-              <p className="mt-2 text-sm leading-7 text-white/58">分面标签已经接入筛选与检索。</p>
+              <p className="eyebrow mb-3 text-[0.62rem]">Facets</p>
+              <p className="text-4xl font-semibold text-white">{totalTags}</p>
+              <p className="mt-3 text-sm leading-7 text-white/58">
+                标签分面已经参与搜索、筛选和资源治理，后续还会继续扩充。
+              </p>
             </div>
             <div className="glass-panel rounded-[28px] p-5">
-              <p className="text-xs uppercase tracking-[0.24em] text-white/60">状态</p>
-              <p className="mt-3 text-lg font-semibold text-white">{hasApiConnection ? "API 已连接" : "离线占位中"}</p>
-              <p className="mt-2 text-sm leading-7 text-white/58">后端不可用时页面会保留结构，不阻塞开发。</p>
+              <p className="eyebrow mb-3 text-[0.62rem]">Status</p>
+              <p className="text-lg font-semibold text-white">{hasConnection ? "后端已连接" : "离线占位中"}</p>
+              <p className="mt-3 text-sm leading-7 text-white/58">
+                即使后端暂时不可用，页面结构和主要工作流也会保持完整。
+              </p>
             </div>
           </div>
         </div>
       </section>
 
-      <section className="grid gap-6 lg:grid-cols-[1.05fr_0.95fr]">
-        <div className="animated-entry surface-panel rounded-[32px] p-6" data-delay="2">
-          <div className="mb-5 flex items-center justify-between">
+      <section className="grid gap-6 xl:grid-cols-[1.2fr_0.8fr]">
+        <div className="animated-entry surface-panel rounded-[30px] p-6" data-delay="2">
+          <div className="mb-5 flex items-center justify-between gap-4">
             <div>
               <p className="eyebrow mb-2 text-[0.68rem]">Recent Additions</p>
-              <h2 className="text-2xl font-semibold text-white">最近资源</h2>
+              <h2 className="text-2xl font-semibold text-white">最近录入的资源</h2>
             </div>
             <Link href="/resources" className="ghost-button min-h-0 px-4 py-2 text-sm">
               查看全部
@@ -84,15 +95,15 @@ export default async function Home() {
             ) : (
               <EmptyState
                 title="资源列表等待填充"
-                description="如果后端暂时没有数据，你可以先去导入页录入一条资源，再回来刷新首页。"
+                description="如果后端暂时没有数据，可以先去导入页录入一条资源，再回来刷新首页。"
               />
             )}
           </div>
         </div>
 
         <div className="space-y-6">
-          <section className="animated-entry glass-panel rounded-[32px] p-6" data-delay="2">
-            <p className="eyebrow mb-2 text-[0.68rem]">Tag Facets</p>
+          <section className="animated-entry glass-panel rounded-[30px] p-6" data-delay="3">
+            <p className="eyebrow mb-2 text-[0.68rem]">Hot Facets</p>
             <h2 className="text-2xl font-semibold text-white">热门标签入口</h2>
             <div className="mt-5 flex flex-wrap gap-2">
               {tags.length ? (
@@ -100,28 +111,30 @@ export default async function Home() {
                   <Link
                     key={tag.id}
                     href={`/resources?${tag.facet}_tags=${encodeURIComponent(tag.slug)}`}
-                    className="chip transition hover:border-emerald-300/30 hover:bg-emerald-300/10"
+                    className="chip transition hover:border-white/28 hover:bg-white/10"
                   >
-                    {tag.facet} · {tag.display_name_zh}
+                    {tag.facet} / {tag.display_name_zh}
                   </Link>
                 ))
               ) : (
-                <p className="text-sm leading-7 text-white/62">标签字典还没有填充，这里会在后续补全中越来越丰富。</p>
+                <p className="text-sm leading-7 text-white/62">
+                  标签字典还在继续补齐，随着公共资源增长，这里会逐步成为更好的入口。
+                </p>
               )}
             </div>
           </section>
 
-          <section className="animated-entry surface-panel rounded-[32px] p-6" data-delay="3">
-            <p className="eyebrow mb-2 text-[0.68rem]">Workflows</p>
-            <h2 className="text-2xl font-semibold text-white">P0 主线路径</h2>
+          <section className="animated-entry cut-corner-panel rounded-[30px] p-6" data-delay="4">
+            <p className="eyebrow mb-2 text-[0.68rem]">Primary Workflows</p>
+            <h2 className="text-2xl font-semibold text-white">当前已经可用的主线</h2>
             <div className="mt-5 grid gap-3">
               {[
-                ["登录认证", "建立 Cookie 会话，为个人库和后续写操作做准备。"],
-                ["搜索浏览", "按关键词、类型、标签与排序快速定位资源。"],
-                ["快速导入", "先录入链接和一句话摘要，后续再补元数据。"],
-                ["个人库验证", "确认我的资源接口和前端读链路已经打通。"],
+                ["登录认证", "建立浏览器会话，为个人库、编辑、导出和恢复准备权限基础。"],
+                ["搜索筛选", "按关键字、资源类型、来源类型和标签分面快速定位内容。"],
+                ["快速导入", "先收录链接和一句话摘要，再逐步完善元数据。"],
+                ["个人沉淀", "记录自己的状态、备注和导出恢复闭环。"],
               ].map(([title, description]) => (
-                <div key={title} className="rounded-[24px] border border-white/8 bg-white/4 p-4">
+                <div key={title} className="glass-panel rounded-[24px] p-4">
                   <h3 className="text-base font-semibold text-white">{title}</h3>
                   <p className="mt-2 text-sm leading-7 text-white/62">{description}</p>
                 </div>

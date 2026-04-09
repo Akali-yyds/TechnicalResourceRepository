@@ -8,7 +8,7 @@ from technical_resource_api.api.routes.auth import get_current_user_entity, requ
 from technical_resource_api.api.responses import ok_response
 from technical_resource_api.core.errors import ConflictError, NotFoundError
 from technical_resource_api.models import User
-from technical_resource_api.models.enums import ResourceType, SourceType, TagFacet
+from technical_resource_api.models.enums import PersonalResourceStatus, ResourceType, SourceType, TagFacet
 from technical_resource_api.schemas.common import ApiResponse
 from technical_resource_api.schemas.resources import (
     PersonalResourceEntryUpdateRequest,
@@ -22,6 +22,7 @@ from technical_resource_api.schemas.resources import (
 )
 from technical_resource_api.services.resources import (
     ResourceListFilters,
+    UserResourceListFilters,
     archive_resource,
     create_resource,
     get_resource_by_id,
@@ -82,10 +83,44 @@ def list_resource_endpoint(
 
 @router.get("/mine", response_model=ApiResponse[list[UserResourceSummary]])
 def list_my_resources_endpoint(
+    q: str | None = Query(default=None, min_length=1),
+    resource_type: list[ResourceType] | None = Query(default=None),
+    source_type: list[SourceType] | None = Query(default=None),
+    sort: ResourceSortOption = Query(default=ResourceSortOption.RECENT_CREATED),
+    personal_status: list[PersonalResourceStatus] | None = Query(default=None),
+    scenario_tags: list[str] | None = Query(default=None),
+    technical_tags: list[str] | None = Query(default=None),
+    language_tags: list[str] | None = Query(default=None),
+    framework_tags: list[str] | None = Query(default=None),
+    dependency_tags: list[str] | None = Query(default=None),
+    form_tags: list[str] | None = Query(default=None),
+    resource_tags: list[str] | None = Query(default=None),
+    platform_tags: list[str] | None = Query(default=None),
     session: Session = Depends(get_session),
     current_user: User = Depends(get_current_user_entity),
 ) -> ApiResponse[list[UserResourceSummary]]:
-    entries = list_user_resources(session=session, user=current_user)
+    facet_tags = {
+        TagFacet.SCENARIO: scenario_tags or [],
+        TagFacet.TECHNICAL: technical_tags or [],
+        TagFacet.LANGUAGE: language_tags or [],
+        TagFacet.FRAMEWORK: framework_tags or [],
+        TagFacet.DEPENDENCY: dependency_tags or [],
+        TagFacet.FORM: form_tags or [],
+        TagFacet.RESOURCE: resource_tags or [],
+        TagFacet.PLATFORM: platform_tags or [],
+    }
+    entries = list_user_resources(
+        session=session,
+        user=current_user,
+        filters=UserResourceListFilters(
+            query=q,
+            resource_types=resource_type or [],
+            source_types=source_type or [],
+            facet_tags=facet_tags,
+            personal_statuses=personal_status or [],
+            sort=sort,
+        ),
+    )
     data = [
         UserResourceSummary(
             resource_id=entry.resource_id,

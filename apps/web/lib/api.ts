@@ -16,9 +16,10 @@ import type {
   UserResourceSummary,
   UserResponse,
 } from "@/lib/contracts";
+import type { LibraryListQuery } from "@/lib/resource-filters";
 import { readCookie } from "@/lib/utils";
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000";
+const ENV_API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL;
 const CSRF_COOKIE_NAME = "trr_csrf_token";
 const CSRF_HEADER_NAME = "X-CSRF-Token";
 
@@ -43,8 +44,20 @@ function getCsrfHeaders(): Record<string, string> {
   return csrf ? { [CSRF_HEADER_NAME]: csrf } : {};
 }
 
+function getApiBaseUrl(): string {
+  if (ENV_API_BASE_URL) {
+    return ENV_API_BASE_URL;
+  }
+
+  if (typeof window !== "undefined") {
+    return `${window.location.protocol}//${window.location.hostname}:8000`;
+  }
+
+  return "http://localhost:8000";
+}
+
 function buildUrl(path: string, query?: QueryParams): string {
-  const url = new URL(path, API_BASE_URL);
+  const url = new URL(path, getApiBaseUrl());
 
   if (!query) {
     return url.toString();
@@ -133,10 +146,10 @@ export async function getCurrentUser(): Promise<ApiEnvelope<UserResponse>> {
   });
 }
 
-export async function getMyResources(): Promise<ApiEnvelope<UserResourceSummary[]>> {
+export async function getMyResources(query?: LibraryListQuery & QueryParams): Promise<ApiEnvelope<UserResourceSummary[]>> {
   return requestEnvelope<UserResourceSummary[]>("/api/resources/mine", {
     credentials: "include",
-  });
+  }, query);
 }
 
 export async function login(payload: { email: string; password: string }): Promise<AuthSessionResponse> {

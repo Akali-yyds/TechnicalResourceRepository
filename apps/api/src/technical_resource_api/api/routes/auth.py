@@ -114,9 +114,9 @@ def login_endpoint(
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
 def logout_endpoint(
-    response: Response,
     _: None = Depends(require_csrf),
 ) -> Response:
+    response = Response(status_code=status.HTTP_204_NO_CONTENT)
     clear_auth_cookies(response)
     return response
 

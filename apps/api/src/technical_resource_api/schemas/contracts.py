@@ -1,6 +1,7 @@
+import re
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field, HttpUrl
+from pydantic import BaseModel, ConfigDict, Field, HttpUrl, field_validator
 
 from technical_resource_api.models.enums import (
     PersonalResourceSourceKind,
@@ -37,6 +38,24 @@ class ResourcePublicStateContract(ContractModel):
     version_status: PublicVersionStatus = PublicVersionStatus.CURRENT
 
 
+MARKDOWN_LINK_PATTERN = re.compile(r"^\[[^\]]+\]\((?P<url>[^)]+)\)$")
+
+
+def normalize_import_url(value: str | None) -> str | None:
+    if value is None:
+        return None
+
+    normalized = value.strip()
+    if not normalized:
+        return None
+
+    match = MARKDOWN_LINK_PATTERN.match(normalized)
+    if match:
+        return match.group("url").strip()
+
+    return normalized
+
+
 class ResourceImportContract(ContractModel):
     name: str
     normalized_name: str
@@ -56,6 +75,20 @@ class ResourceImportContract(ContractModel):
     metadata_enriched: bool = False
     public_tags: list[TagContract] = Field(default_factory=list)
     public_state: ResourcePublicStateContract | None = None
+
+    @field_validator("source_url", mode="before")
+    @classmethod
+    def normalize_source_url_field(cls, value: Any) -> Any:
+        if isinstance(value, str):
+            return normalize_import_url(value) or ""
+        return value
+
+    @field_validator("official_site_url", mode="before")
+    @classmethod
+    def normalize_official_site_url_field(cls, value: Any) -> Any:
+        if isinstance(value, str):
+            return normalize_import_url(value)
+        return value
 
 
 class PersonalEntryContract(ContractModel):

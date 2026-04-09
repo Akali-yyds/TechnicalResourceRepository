@@ -15,8 +15,8 @@ const ibmPlexMono = IBM_Plex_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Technical Resource Repository",
-  description: "AI engineering resource management, search, import, and personal library workspace.",
+  title: "技术资源仓库",
+  description: "面向 AI 与软件工程团队的技术资源管理、检索、导入与个人库工作台。",
 };
 
 export default function RootLayout({

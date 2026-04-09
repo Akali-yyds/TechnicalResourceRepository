@@ -21,7 +21,14 @@ vi.mock("next/link", () => ({
 }));
 
 vi.mock("@/lib/api", () => ({
-  ApiRequestError: class extends Error {},
+  ApiRequestError: class extends Error {
+    details?: unknown;
+
+    constructor(message: string, options?: { details?: unknown }) {
+      super(message);
+      this.details = options?.details;
+    }
+  },
   getCurrentUser: vi.fn(),
   login: vi.fn(),
   logout: vi.fn(),
@@ -55,7 +62,7 @@ describe("AuthPanel", () => {
     await user.type(screen.getByLabelText("登录密码"), "secret-password");
     await user.click(screen.getAllByRole("button", { name: "登录" })[1]);
 
-    await screen.findByText("登录成功，当前浏览器会话已建立。");
+    await screen.findByText("登录成功，当前浏览器会话已经建立。");
     expect(screen.getByText("Demo User")).toBeInTheDocument();
     expect(login).toHaveBeenCalledWith({
       email: "user@example.com",
@@ -92,5 +99,19 @@ describe("AuthPanel", () => {
       });
     });
     expect(screen.getByText("注册成功，已经自动为你登录。")).toBeInTheDocument();
+  });
+
+  it("blocks invalid registration before sending the request", async () => {
+    render(<AuthPanel />);
+
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "注册" }));
+    await user.type(screen.getByLabelText("注册邮箱"), "new@example.com");
+    await user.type(screen.getByLabelText("显示名称"), "New User");
+    await user.type(screen.getByLabelText("注册密码"), "short");
+    await user.click(screen.getByRole("button", { name: "注册并登录" }));
+
+    expect(register).not.toHaveBeenCalled();
+    expect(screen.getByText("密码长度至少需要 8 位。")).toBeInTheDocument();
   });
 });

@@ -1,17 +1,21 @@
 # Web App
 
 `apps/web` is the Next.js frontend for the Technical Resource Repository.
+The current visual rebuild is based on `new-react-template/darkchain-main`.
 
 ## Current P0 Scope
 
 - Home / discovery page
 - Resource list page with search and facet filters
+- Tag dictionary page
 - Resource detail page
 - Auth page for register / login / logout
 - Import workspace for quick form and JSON import
 - Import workspace for quick form, JSON import, and ZIP restore preview/commit
 - Personal library page backed by real API calls
+- Hidden public review skeleton page
 - Resource detail actions for save-to-library, quick edit, archive, and metadata enrich
+- Darkchain-inspired shell, navigation, hero, and card system
 - Minimal Vitest coverage for auth and import form flows
 
 ## Runtime Configuration

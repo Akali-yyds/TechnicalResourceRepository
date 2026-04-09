@@ -3,7 +3,7 @@ from datetime import UTC, datetime
 from urllib.parse import urlsplit, urlunsplit
 from uuid import UUID
 
-from sqlalchemy import Select, func, select
+from sqlalchemy import Select, String, func, select
 from sqlalchemy.orm import Session, selectinload
 
 from technical_resource_api.models import (
@@ -14,7 +14,13 @@ from technical_resource_api.models import (
     User,
     UserResourceEntry,
 )
-from technical_resource_api.models.enums import PersonalResourceSourceKind, ResourceType, SourceType, TagFacet
+from technical_resource_api.models.enums import (
+    PersonalResourceSourceKind,
+    PersonalResourceStatus,
+    ResourceType,
+    SourceType,
+    TagFacet,
+)
 from technical_resource_api.schemas.resources import (
     PersonalResourceEntryUpdateRequest,
     ResourceCreateRequest,
@@ -31,6 +37,16 @@ class ResourceListFilters:
     resource_types: list[ResourceType] = field(default_factory=list)
     source_types: list[SourceType] = field(default_factory=list)
     facet_tags: dict[TagFacet, list[str]] = field(default_factory=dict)
+    sort: ResourceSortOption = ResourceSortOption.RECENT_CREATED
+
+
+@dataclass(slots=True)
+class UserResourceListFilters:
+    query: str | None = None
+    resource_types: list[ResourceType] = field(default_factory=list)
+    source_types: list[SourceType] = field(default_factory=list)
+    facet_tags: dict[TagFacet, list[str]] = field(default_factory=dict)
+    personal_statuses: list[PersonalResourceStatus] = field(default_factory=list)
     sort: ResourceSortOption = ResourceSortOption.RECENT_CREATED
 
 
@@ -122,6 +138,62 @@ def apply_sorting(*, statement: Select, sort: ResourceSortOption) -> Select:
             .order_by(func.coalesce(func.avg(UserResourceEntry.rating), 0).desc(), Resource.created_at.desc())
         )
     return statement.order_by(Resource.created_at.desc())
+
+
+def apply_user_resource_search_filter(
+    *,
+    statement: Select,
+    session: Session,
+    query: str,
+) -> Select:
+    normalized_query = " ".join(query.strip().split())
+    if not normalized_query:
+        return statement
+
+    search_text = (
+        func.coalesce(Resource.search_document, "")
+        + " "
+        + func.coalesce(UserResourceEntry.personal_note, "")
+        + " "
+        + func.coalesce(func.cast(UserResourceEntry.private_tags, String), "")
+    )
+    dialect_name = session.bind.dialect.name if session.bind is not None else ""
+    if dialect_name == "postgresql":
+        search_vector = func.to_tsvector("simple", search_text)
+        return statement.where(search_vector.op("@@")(func.plainto_tsquery("simple", normalized_query)))
+
+    return statement.where(search_text.ilike(f"%{normalized_query}%"))
+
+
+def apply_user_resource_tag_filters(*, statement: Select, filters: UserResourceListFilters) -> Select:
+    for facet, slugs in filters.facet_tags.items():
+        normalized_slugs = sorted({slugify_tag(slug) for slug in slugs if slug.strip()})
+        if not normalized_slugs:
+            continue
+
+        matching_resource_ids = (
+            select(ResourceTagAssignment.resource_id)
+            .join(ResourceTagAssignment.tag)
+            .where(
+                Tag.facet == facet,
+                Tag.slug.in_(normalized_slugs),
+                Tag.is_active.is_(True),
+            )
+            .group_by(ResourceTagAssignment.resource_id)
+            .having(func.count(func.distinct(Tag.slug)) >= len(normalized_slugs))
+        )
+        statement = statement.where(UserResourceEntry.resource_id.in_(matching_resource_ids))
+    return statement
+
+
+def apply_user_resource_sorting(*, statement: Select, sort: ResourceSortOption) -> Select:
+    if sort == ResourceSortOption.NAME:
+        return statement.order_by(Resource.normalized_name.asc(), UserResourceEntry.created_at.desc())
+    if sort == ResourceSortOption.RECENT_UPDATED:
+        return statement.order_by(Resource.updated_at.desc(), UserResourceEntry.created_at.desc())
+    if sort == ResourceSortOption.RATING:
+        return statement.order_by(func.coalesce(UserResourceEntry.rating, 0).desc(), UserResourceEntry.created_at.desc())
+    return statement.order_by(UserResourceEntry.created_at.desc())
 
 
 def list_resources(*, session: Session, filters: ResourceListFilters | None = None) -> list[Resource]:
@@ -357,12 +429,29 @@ def update_user_resource_entry(
     return entry
 
 
-def list_user_resources(*, session: Session, user: User) -> list[UserResourceEntry]:
+def list_user_resources(
+    *,
+    session: Session,
+    user: User,
+    filters: UserResourceListFilters | None = None,
+) -> list[UserResourceEntry]:
+    filters = filters or UserResourceListFilters()
     statement: Select[tuple[UserResourceEntry]] = (
         select(UserResourceEntry)
         .join(UserResourceEntry.resource)
         .options(*build_user_entry_load_options())
         .where(UserResourceEntry.user_id == user.id, Resource.deleted_at.is_(None))
-        .order_by(UserResourceEntry.created_at.desc())
     )
+
+    if filters.resource_types:
+        statement = statement.where(Resource.resource_type.in_(filters.resource_types))
+    if filters.source_types:
+        statement = statement.where(Resource.source_type.in_(filters.source_types))
+    if filters.personal_statuses:
+        statement = statement.where(UserResourceEntry.personal_status.in_(filters.personal_statuses))
+    if filters.query:
+        statement = apply_user_resource_search_filter(statement=statement, session=session, query=filters.query)
+
+    statement = apply_user_resource_tag_filters(statement=statement, filters=filters)
+    statement = apply_user_resource_sorting(statement=statement, sort=filters.sort)
     return list(session.execute(statement).scalars().unique())

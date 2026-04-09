@@ -58,5 +58,21 @@ def test_logout_rejects_missing_csrf() -> None:
     assert response.json()["error"]["code"] == "forbidden"
 
 
+def test_logout_clears_auth_and_csrf_cookies() -> None:
+    response = client.post(
+        "/api/auth/logout",
+        headers={"X-CSRF-Token": "csrf-token"},
+        cookies={
+            "trr_csrf_token": "csrf-token",
+            "trr_access_token": "access-token",
+        },
+    )
+
+    assert response.status_code == 204
+    set_cookie_header = response.headers.get("set-cookie", "")
+    assert "trr_access_token=\"\"" in set_cookie_header or "trr_access_token=" in set_cookie_header
+    assert "trr_csrf_token=\"\"" in set_cookie_header or "trr_csrf_token=" in set_cookie_header
+
+
 def settings_cookie_present(response, cookie_name: str) -> bool:
     return any(cookie.name == cookie_name for cookie in response.cookies.jar)

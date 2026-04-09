@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 from technical_resource_api.api.routes.auth import get_current_user_entity
 from technical_resource_api.main import app
 from technical_resource_api.schemas.resources import ResourceSortOption
-from technical_resource_api.services.resources import ResourceListFilters
+from technical_resource_api.services.resources import ResourceListFilters, UserResourceListFilters
 
 
 client = TestClient(app)
@@ -73,6 +73,43 @@ def test_list_resources_supports_search_filter_sort_query_params(monkeypatch) ->
     assert filters.sort == ResourceSortOption.NAME
     assert filters.facet_tags["scenario"] == ["backend"]
     assert filters.facet_tags["technical"] == ["python"]
+
+
+def test_list_my_resources_supports_search_filter_sort_query_params(monkeypatch) -> None:
+    from technical_resource_api.api.routes import resources as resource_routes
+
+    captured: dict[str, UserResourceListFilters] = {}
+
+    def fake_list_user_resources(*, session, user, filters):  # noqa: ANN001
+        captured["filters"] = filters
+        return []
+
+    app.dependency_overrides[get_current_user_entity] = lambda: SimpleNamespace(id=uuid4())
+    monkeypatch.setattr(resource_routes, "list_user_resources", fake_list_user_resources)
+
+    response = client.get(
+        "/api/resources/mine",
+        params=[
+            ("q", "rag"),
+            ("resource_type", "repository"),
+            ("source_type", "github"),
+            ("sort", "rating"),
+            ("personal_status", "tested"),
+            ("scenario_tags", "knowledge-base-qa"),
+            ("platform_tags", "docker"),
+        ],
+    )
+
+    assert response.status_code == 200
+    filters = captured["filters"]
+    assert filters.query == "rag"
+    assert filters.resource_types == ["repository"]
+    assert filters.source_types == ["github"]
+    assert filters.personal_statuses == ["tested"]
+    assert filters.sort == ResourceSortOption.RATING
+    assert filters.facet_tags["scenario"] == ["knowledge-base-qa"]
+    assert filters.facet_tags["platform"] == ["docker"]
+    app.dependency_overrides.clear()
 
 
 def test_create_resource_returns_created_envelope(monkeypatch) -> None:

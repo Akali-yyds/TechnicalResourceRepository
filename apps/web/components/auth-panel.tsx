@@ -3,8 +3,15 @@
 import { useEffect, useState, useTransition } from "react";
 import { ApiRequestError, getCurrentUser, login, logout, register } from "@/lib/api";
 import type { UserResponse } from "@/lib/contracts";
+import { readCookie } from "@/lib/utils";
 
 type Mode = "login" | "register";
+
+type ValidationDetail = {
+  loc?: Array<string | number>;
+  msg?: string;
+  type?: string;
+};
 
 const initialRegister = {
   email: "",
@@ -17,9 +24,36 @@ const initialLogin = {
   password: "",
 };
 
+function isEmailLike(value: string): boolean {
+  return /\S+@\S+\.\S+/.test(value);
+}
+
+function formatValidationDetails(details: unknown): string | null {
+  if (!Array.isArray(details) || details.length === 0) {
+    return null;
+  }
+
+  const firstDetail = details[0] as ValidationDetail;
+  const field = String(firstDetail.loc?.[firstDetail.loc.length - 1] ?? "");
+
+  if (field === "display_name") {
+    return "显示名称不能为空。";
+  }
+
+  if (field === "email") {
+    return "请输入有效的邮箱地址。";
+  }
+
+  if (field === "password") {
+    return "密码长度至少需要 8 位。";
+  }
+
+  return firstDetail.msg ?? null;
+}
+
 function formatAuthError(caughtError: unknown, fallback: string): string {
   if (caughtError instanceof ApiRequestError) {
-    return caughtError.message;
+    return formatValidationDetails(caughtError.details) ?? caughtError.message;
   }
 
   return fallback;
@@ -36,6 +70,12 @@ export function AuthPanel() {
 
   useEffect(() => {
     let ignore = false;
+
+    if (!readCookie("trr_csrf_token")) {
+      return () => {
+        ignore = true;
+      };
+    }
 
     startTransition(async () => {
       try {
@@ -56,14 +96,35 @@ export function AuthPanel() {
   }, []);
 
   const handleLogin = () => {
+    const payload = {
+      email: loginForm.email.trim(),
+      password: loginForm.password,
+    };
+
     setError("");
     setMessage("");
 
+    if (!payload.email || !payload.password) {
+      setError("请先填写邮箱和密码。");
+      return;
+    }
+
+    if (!isEmailLike(payload.email)) {
+      setError("请输入有效的邮箱地址。");
+      return;
+    }
+
+    if (payload.password.length < 8) {
+      setError("密码长度至少需要 8 位。");
+      return;
+    }
+
     startTransition(async () => {
       try {
-        const session = await login(loginForm);
+        const session = await login(payload);
         setCurrentUser(session.user);
-        setMessage("登录成功，当前浏览器会话已建立。");
+        setLoginForm(initialLogin);
+        setMessage("登录成功，当前浏览器会话已经建立。");
       } catch (caughtError) {
         setError(formatAuthError(caughtError, "登录失败，请稍后再试。"));
       }
@@ -71,13 +132,35 @@ export function AuthPanel() {
   };
 
   const handleRegister = () => {
+    const payload = {
+      email: registerForm.email.trim(),
+      display_name: registerForm.display_name.trim(),
+      password: registerForm.password,
+    };
+
     setError("");
     setMessage("");
 
+    if (!payload.email || !payload.display_name || !payload.password) {
+      setError("请完整填写邮箱、显示名称和密码。");
+      return;
+    }
+
+    if (!isEmailLike(payload.email)) {
+      setError("请输入有效的邮箱地址。");
+      return;
+    }
+
+    if (payload.password.length < 8) {
+      setError("密码长度至少需要 8 位。");
+      return;
+    }
+
     startTransition(async () => {
       try {
-        const session = await register(registerForm);
+        const session = await register(payload);
         setCurrentUser(session.user);
+        setRegisterForm(initialRegister);
         setMessage("注册成功，已经自动为你登录。");
       } catch (caughtError) {
         setError(formatAuthError(caughtError, "注册失败，请稍后再试。"));
@@ -101,39 +184,41 @@ export function AuthPanel() {
   };
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[1.05fr_0.95fr]">
-      <section className="animated-entry glass-panel rounded-[32px] p-8" data-delay="1">
+    <div className="grid gap-6 lg:grid-cols-[1fr_0.92fr]">
+      <section className="animated-entry cut-corner-panel p-8" data-delay="1">
         <p className="eyebrow mb-3 text-[0.7rem]">Auth Workspace</p>
-        <h1 className="text-4xl font-semibold text-white">登录与会话控制</h1>
-        <p className="mt-4 max-w-2xl text-sm leading-8 text-white/68">
-          当前前端已经直接接入真实 FastAPI 认证接口，使用
-          `JWT + HttpOnly Cookie + SameSite + CSRF` 的后端会话方案。
+        <h1 className="max-w-3xl text-4xl font-semibold text-white sm:text-5xl">
+          建立你的登录会话，把个人资源层真正接起来。
+        </h1>
+        <p className="mt-5 max-w-2xl text-sm leading-8 text-white/68">
+          当前认证链路已经对接真实 FastAPI 接口，浏览器侧使用 JWT、HttpOnly Cookie、SameSite 和
+          CSRF 的组合方案。
         </p>
 
         <div className="mt-8 grid gap-4 md:grid-cols-3">
           {[
-            "登录与注册都直接命中真实 API。",
+            "登录与注册直接命中真实后端接口。",
             "Cookie 会话由浏览器自动维护。",
-            "后续资源编辑和个人库操作都可以复用同一会话。",
+            "个人库、编辑和导出恢复都能复用同一套会话。",
           ].map((item) => (
-            <div key={item} className="surface-panel rounded-[24px] p-4 text-sm leading-7 text-white/72">
+            <div key={item} className="glass-panel p-4 text-sm leading-7 text-white/72">
               {item}
             </div>
           ))}
         </div>
       </section>
 
-      <section className="animated-entry surface-panel rounded-[32px] p-6" data-delay="2">
+      <section className="animated-entry surface-panel p-6" data-delay="2">
         {currentUser ? (
           <div className="space-y-5">
             <div>
               <p className="eyebrow mb-2 text-[0.68rem]">Current Session</p>
-              <h2 className="text-2xl font-semibold text-white">{currentUser.display_name}</h2>
+              <h2 className="text-3xl font-semibold text-white">{currentUser.display_name}</h2>
               <p className="mt-2 text-sm text-white/65">{currentUser.email}</p>
             </div>
 
-            <div className="rounded-[24px] border border-emerald-300/18 bg-emerald-300/8 p-4 text-sm leading-7 text-emerald-50/90">
-              当前状态已登录。现在可以去“我的资源”页面继续验证个人库闭环。
+            <div className="glass-panel rounded-[24px] p-4 text-sm leading-7 text-white/84">
+              当前已经登录。现在可以继续去个人库、资源详情页或导入页完成整条写操作链路验证。
             </div>
 
             <button type="button" className="ghost-button w-full" disabled={isPending} onClick={handleLogout}>
@@ -208,7 +293,7 @@ export function AuthPanel() {
                   aria-label="注册密码"
                   className="form-input"
                   type="password"
-                  placeholder="密码"
+                  placeholder="密码，至少 8 位"
                   value={registerForm.password}
                   onChange={(event) =>
                     setRegisterForm((current) => ({ ...current, password: event.target.value }))
@@ -222,17 +307,8 @@ export function AuthPanel() {
           </div>
         )}
 
-        {message ? (
-          <p className="mt-4 rounded-[20px] border border-emerald-300/18 bg-emerald-300/8 px-4 py-3 text-sm text-emerald-50">
-            {message}
-          </p>
-        ) : null}
-
-        {error ? (
-          <p className="mt-4 rounded-[20px] border border-rose-300/18 bg-rose-300/8 px-4 py-3 text-sm text-rose-100">
-            {error}
-          </p>
-        ) : null}
+        {message ? <p className="status-note mt-4 text-sm">{message}</p> : null}
+        {error ? <p className="status-note is-error mt-4 text-sm">{error}</p> : null}
       </section>
     </div>
   );
