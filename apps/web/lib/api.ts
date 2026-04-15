@@ -1,4 +1,7 @@
 import type {
+  AdminInviteCreateRequest,
+  AdminInviteResponse,
+  AdminUserSummary,
   ApiEnvelope,
   AuthSessionResponse,
   LibraryImportCommitResponse,
@@ -6,13 +9,23 @@ import type {
   ListResourcesQuery,
   PersonalResourceEntryUpdateRequest,
   QuickImportRequest,
+  ResourcePublicStateLogItem,
+  ReviewActionLogItem,
+  ReviewDecisionRequest,
+  ReviewMergeRequest,
+  ReviewQueueItem,
   ResourceArchiveRequest,
   ResourceImportContract,
+  ResourcePublicStateUpdateRequest,
   ResourceResponse,
   ResourceSummary,
   TagFacet,
+  TagCreateRequest,
+  TagMergeRequest,
   TagResponse,
+  TagUpdateRequest,
   ResourceUpdateRequest,
+  UserRoleUpdateRequest,
   UserResourceSummary,
   UserResponse,
 } from "@/lib/contracts";
@@ -140,10 +153,95 @@ export async function getTags(query?: {
   return safeRequestEnvelope<TagResponse[]>("/api/tags", undefined, query);
 }
 
+export async function createTag(payload: TagCreateRequest): Promise<TagResponse> {
+  const response = await requestEnvelope<TagResponse>("/api/tags", {
+    method: "POST",
+    credentials: "include",
+    headers: {
+      "Content-Type": "application/json",
+      ...getCsrfHeaders(),
+    },
+    body: JSON.stringify(payload),
+  });
+
+  return response.data as TagResponse;
+}
+
+export async function updateTag(tagId: string, payload: TagUpdateRequest): Promise<TagResponse> {
+  const response = await requestEnvelope<TagResponse>(`/api/tags/${tagId}`, {
+    method: "PATCH",
+    credentials: "include",
+    headers: {
+      "Content-Type": "application/json",
+      ...getCsrfHeaders(),
+    },
+    body: JSON.stringify(payload),
+  });
+
+  return response.data as TagResponse;
+}
+
+export async function mergeTag(tagId: string, payload: TagMergeRequest): Promise<TagResponse> {
+  const response = await requestEnvelope<TagResponse>(`/api/tags/${tagId}/merge`, {
+    method: "POST",
+    credentials: "include",
+    headers: {
+      "Content-Type": "application/json",
+      ...getCsrfHeaders(),
+    },
+    body: JSON.stringify(payload),
+  });
+
+  return response.data as TagResponse;
+}
+
 export async function getCurrentUser(): Promise<ApiEnvelope<UserResponse>> {
   return requestEnvelope<UserResponse>("/api/auth/me", {
     credentials: "include",
   });
+}
+
+export async function getAdminUsers(): Promise<ApiEnvelope<AdminUserSummary[]>> {
+  return requestEnvelope<AdminUserSummary[]>("/api/admin/users", {
+    credentials: "include",
+  });
+}
+
+export async function updateAdminUserRole(
+  userId: string,
+  payload: UserRoleUpdateRequest,
+): Promise<AdminUserSummary> {
+  const response = await requestEnvelope<AdminUserSummary>(`/api/admin/users/${userId}/role`, {
+    method: "PATCH",
+    credentials: "include",
+    headers: {
+      "Content-Type": "application/json",
+      ...getCsrfHeaders(),
+    },
+    body: JSON.stringify(payload),
+  });
+
+  return response.data as AdminUserSummary;
+}
+
+export async function getAdminInvites(): Promise<ApiEnvelope<AdminInviteResponse[]>> {
+  return requestEnvelope<AdminInviteResponse[]>("/api/admin/invites", {
+    credentials: "include",
+  });
+}
+
+export async function createAdminInvite(payload: AdminInviteCreateRequest): Promise<AdminInviteResponse> {
+  const response = await requestEnvelope<AdminInviteResponse>("/api/admin/invites", {
+    method: "POST",
+    credentials: "include",
+    headers: {
+      "Content-Type": "application/json",
+      ...getCsrfHeaders(),
+    },
+    body: JSON.stringify(payload),
+  });
+
+  return response.data as AdminInviteResponse;
 }
 
 export async function getMyResources(query?: LibraryListQuery & QueryParams): Promise<ApiEnvelope<UserResourceSummary[]>> {
@@ -182,6 +280,24 @@ export async function register(payload: {
   return response.data as AuthSessionResponse;
 }
 
+export async function registerAdmin(payload: {
+  invite_token: string;
+  email: string;
+  display_name: string;
+  password: string;
+}): Promise<AuthSessionResponse> {
+  const response = await requestEnvelope<AuthSessionResponse>("/api/auth/admin/register", {
+    method: "POST",
+    credentials: "include",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(payload),
+  });
+
+  return response.data as AuthSessionResponse;
+}
+
 export async function logout(): Promise<void> {
   await requestEnvelope<void>("/api/auth/logout", {
     method: "POST",
@@ -195,8 +311,10 @@ export async function logout(): Promise<void> {
 export async function quickImport(payload: QuickImportRequest): Promise<ResourceResponse> {
   const response = await requestEnvelope<ResourceResponse>("/api/imports/quick", {
     method: "POST",
+    credentials: "include",
     headers: {
       "Content-Type": "application/json",
+      ...getCsrfHeaders(),
     },
     body: JSON.stringify(payload),
   });
@@ -243,8 +361,10 @@ export async function validateImport(resource: ResourceImportContract): Promise<
 export async function commitImport(resource: ResourceImportContract): Promise<ResourceResponse> {
   const response = await requestEnvelope<{ resource: ResourceResponse }>("/api/imports/json", {
     method: "POST",
+    credentials: "include",
     headers: {
       "Content-Type": "application/json",
+      ...getCsrfHeaders(),
     },
     body: JSON.stringify({ resource }),
   });
@@ -279,6 +399,31 @@ export async function archiveResource(
   });
 
   return response.data as ResourceResponse;
+}
+
+export async function updateResourcePublicState(
+  resourceId: string,
+  payload: ResourcePublicStateUpdateRequest,
+): Promise<ResourceResponse> {
+  const response = await requestEnvelope<ResourceResponse>(`/api/resources/${resourceId}/public-state`, {
+    method: "PATCH",
+    credentials: "include",
+    headers: {
+      "Content-Type": "application/json",
+      ...getCsrfHeaders(),
+    },
+    body: JSON.stringify(payload),
+  });
+
+  return response.data as ResourceResponse;
+}
+
+export async function getResourcePublicHistory(
+  resourceId: string,
+): Promise<ApiEnvelope<ResourcePublicStateLogItem[]>> {
+  return requestEnvelope<ResourcePublicStateLogItem[]>(`/api/resources/${resourceId}/public-history`, {
+    credentials: "include",
+  });
 }
 
 export async function updateResource(
@@ -327,7 +472,70 @@ export async function updatePersonalResourceEntry(
   return response.data as UserResourceSummary;
 }
 
-export async function previewLibraryImport(file: File): Promise<LibraryImportPreviewResponse> {
+export async function submitResourceForReview(resourceId: string): Promise<ResourceResponse> {
+  const response = await requestEnvelope<ResourceResponse>(`/api/resources/${resourceId}/submit-review`, {
+    method: "POST",
+    credentials: "include",
+    headers: {
+      ...getCsrfHeaders(),
+    },
+  });
+
+  return response.data as ResourceResponse;
+}
+
+export async function getReviewSubmissions(): Promise<ApiEnvelope<ReviewQueueItem[]>> {
+  return requestEnvelope<ReviewQueueItem[]>("/api/review/submissions", {
+    credentials: "include",
+  });
+}
+
+export async function getReviewSubmissionHistory(
+  resourceId: string,
+): Promise<ApiEnvelope<ReviewActionLogItem[]>> {
+  return requestEnvelope<ReviewActionLogItem[]>(`/api/review/submissions/${resourceId}/history`, {
+    credentials: "include",
+  });
+}
+
+export async function reviewSubmission(
+  resourceId: string,
+  payload: ReviewDecisionRequest,
+): Promise<ResourceResponse> {
+  const response = await requestEnvelope<ResourceResponse>(`/api/review/submissions/${resourceId}`, {
+    method: "PATCH",
+    credentials: "include",
+    headers: {
+      "Content-Type": "application/json",
+      ...getCsrfHeaders(),
+    },
+    body: JSON.stringify(payload),
+  });
+
+  return response.data as ResourceResponse;
+}
+
+export async function mergeReviewSubmission(
+  resourceId: string,
+  payload: ReviewMergeRequest,
+): Promise<ResourceResponse> {
+  const response = await requestEnvelope<ResourceResponse>(`/api/review/submissions/${resourceId}/merge`, {
+    method: "POST",
+    credentials: "include",
+    headers: {
+      "Content-Type": "application/json",
+      ...getCsrfHeaders(),
+    },
+    body: JSON.stringify(payload),
+  });
+
+  return response.data as ResourceResponse;
+}
+
+export async function previewLibraryImport(
+  file: File,
+  mode: "merge" | "overwrite" = "merge",
+): Promise<LibraryImportPreviewResponse> {
   const response = await requestEnvelope<LibraryImportPreviewResponse>("/api/library/import/preview", {
     method: "POST",
     credentials: "include",
@@ -336,12 +544,15 @@ export async function previewLibraryImport(file: File): Promise<LibraryImportPre
       ...getCsrfHeaders(),
     },
     body: await file.arrayBuffer(),
-  });
+  }, { mode });
 
   return response.data as LibraryImportPreviewResponse;
 }
 
-export async function commitLibraryImport(file: File): Promise<LibraryImportCommitResponse> {
+export async function commitLibraryImport(
+  file: File,
+  mode: "merge" | "overwrite" = "merge",
+): Promise<LibraryImportCommitResponse> {
   const response = await requestEnvelope<LibraryImportCommitResponse>("/api/library/import", {
     method: "POST",
     credentials: "include",
@@ -350,7 +561,7 @@ export async function commitLibraryImport(file: File): Promise<LibraryImportComm
       ...getCsrfHeaders(),
     },
     body: await file.arrayBuffer(),
-  });
+  }, { mode });
 
   return response.data as LibraryImportCommitResponse;
 }

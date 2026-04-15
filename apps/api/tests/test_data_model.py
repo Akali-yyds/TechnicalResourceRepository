@@ -7,12 +7,15 @@ def test_core_table_set_is_registered() -> None:
     table_names = set(Base.metadata.tables.keys())
 
     assert {
+        "admin_invites",
         "users",
         "resources",
         "resource_public_states",
+        "resource_public_state_logs",
         "tags",
         "resource_tag_assignments",
         "user_resource_entries",
+        "review_action_logs",
     }.issubset(table_names)
 
 

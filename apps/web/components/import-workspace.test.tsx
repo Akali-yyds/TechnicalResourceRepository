@@ -108,6 +108,57 @@ describe("ImportWorkspace", () => {
     expect(screen.getByText("规范化名称：ragflow")).toBeInTheDocument();
   });
 
+  it("shows duplicate guidance when validation finds an existing resource", async () => {
+    vi.mocked(validateImport).mockResolvedValue({
+      preview: {
+        resource_type: "repository",
+        normalized_name: "ragflow",
+        normalized_source_url: "https://github.com/infiniflow/ragflow",
+        duplicate_detected: true,
+        duplicate_resource_id: "resource-1",
+      },
+    });
+
+    render(<ImportWorkspace promptTemplate={promptTemplate} />);
+
+    const user = userEvent.setup();
+    const textarea = screen.getByRole("textbox", { name: /JSON 导入内容/i });
+    const payload = JSON.stringify({
+      name: "RAGFlow",
+      normalized_name: "ragflow",
+      aliases: [],
+      resource_type: "repository",
+      source_type: "github",
+      source_url: "https://github.com/infiniflow/ragflow",
+      official_site_url: "",
+      summary: "",
+      technical_overview: "",
+      use_cases: "",
+      advantages: "",
+      limitations: "",
+      pricing_model: "open_source",
+      platform_support: [],
+      metadata_snapshot: {},
+      metadata_enriched: false,
+      public_tags: [],
+      public_state: null,
+    });
+    await user.click(textarea);
+    await user.clear(textarea);
+    await user.paste(payload);
+    await user.click(screen.getByRole("button", { name: "先校验并预览" }));
+
+    await waitFor(() => {
+      expect(validateImport).toHaveBeenCalled();
+    });
+    expect(screen.getByText("已有资源 ID：resource-1")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "查看已有资源" })).toHaveAttribute(
+      "href",
+      "/resources/resource-1",
+    );
+    expect(screen.getByRole("button", { name: "发现重复，暂不入库" })).toBeDisabled();
+  });
+
   it("previews a library zip import", async () => {
     vi.mocked(previewLibraryImport).mockResolvedValue({
       resource_count: 2,
@@ -116,6 +167,7 @@ describe("ImportWorkspace", () => {
       reused_resource_count: 1,
       new_personal_entry_count: 1,
       existing_personal_entry_count: 1,
+      overwritten_personal_entry_count: 0,
       items: [
         {
           resource_key: "repository:https://github.com/example/demo",
@@ -135,9 +187,43 @@ describe("ImportWorkspace", () => {
     await user.click(screen.getByRole("button", { name: "生成导入预览" }));
 
     await waitFor(() => {
-      expect(previewLibraryImport).toHaveBeenCalledWith(file);
+      expect(previewLibraryImport).toHaveBeenCalledWith(file, "merge");
     });
     expect(screen.getByText("ZIP 导入预览已生成，可以继续执行合并导入。")).toBeInTheDocument();
     expect(screen.getByText("资源数：2")).toBeInTheDocument();
+  });
+
+  it("supports overwrite mode for library zip import", async () => {
+    vi.mocked(previewLibraryImport).mockResolvedValue({
+      resource_count: 1,
+      personal_entry_count: 1,
+      new_resource_count: 0,
+      reused_resource_count: 1,
+      new_personal_entry_count: 0,
+      existing_personal_entry_count: 0,
+      overwritten_personal_entry_count: 1,
+      items: [
+        {
+          resource_key: "repository:https://github.com/example/demo",
+          name: "Demo",
+          duplicate_resource_id: "resource-1",
+          duplicate_personal_entry: true,
+        },
+      ],
+    });
+
+    render(<ImportWorkspace promptTemplate={promptTemplate} />);
+
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "ZIP 恢复" }));
+    await user.click(screen.getByRole("button", { name: "覆盖导入" }));
+    const file = new File(["zip-content"], "library.zip", { type: "application/zip" });
+    await user.upload(screen.getByLabelText("ZIP 导入包"), file);
+    await user.click(screen.getByRole("button", { name: "生成导入预览" }));
+
+    await waitFor(() => {
+      expect(previewLibraryImport).toHaveBeenCalledWith(file, "overwrite");
+    });
+    expect(screen.getByText("将覆盖的个人条目：1")).toBeInTheDocument();
   });
 });

@@ -9,8 +9,15 @@ async function readPromptTemplate(): Promise<string> {
   return readFile(promptPath, "utf8");
 }
 
-export default async function ImportPage() {
-  const promptTemplate = await readPromptTemplate();
+type PageProps = {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+};
 
-  return <ImportWorkspace promptTemplate={promptTemplate} />;
+export default async function ImportPage({ searchParams }: PageProps) {
+  const promptTemplate = await readPromptTemplate();
+  const resolvedSearchParams = await searchParams;
+  const entryMode =
+    resolvedSearchParams.entry === "admin-public" ? "admin-public" : "default";
+
+  return <ImportWorkspace promptTemplate={promptTemplate} entryMode={entryMode} />;
 }

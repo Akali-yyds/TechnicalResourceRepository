@@ -23,6 +23,7 @@ from technical_resource_api.schemas.contracts import (
 )
 from technical_resource_api.schemas.library import (
     LibraryImportCommitResponse,
+    LibraryImportMode,
     LibraryImportPreviewItem,
     LibraryImportPreviewResponse,
 )
@@ -212,12 +213,19 @@ def find_existing_user_entry(*, session: Session, user: User, resource: Resource
     return session.scalar(statement)
 
 
-def build_import_preview(*, session: Session, user: User, bundle: ExportBundleContract) -> LibraryImportPreviewResponse:
+def build_import_preview(
+    *,
+    session: Session,
+    user: User,
+    bundle: ExportBundleContract,
+    mode: LibraryImportMode = LibraryImportMode.MERGE,
+) -> LibraryImportPreviewResponse:
     items: list[LibraryImportPreviewItem] = []
     new_resource_count = 0
     reused_resource_count = 0
     new_personal_entry_count = 0
     existing_personal_entry_count = 0
+    overwritten_personal_entry_count = 0
 
     personal_entry_map = {entry.resource_key: entry for entry in bundle.personal_entries}
     for resource in bundle.resources:
@@ -252,7 +260,10 @@ def build_import_preview(*, session: Session, user: User, bundle: ExportBundleCo
 
         reused_resource_count += 1
         if duplicate_personal_entry:
-            existing_personal_entry_count += 1
+            if mode == LibraryImportMode.OVERWRITE:
+                overwritten_personal_entry_count += 1
+            else:
+                existing_personal_entry_count += 1
         elif build_resource_key(
             resource_type=str(resource.resource_type),
             normalized_source_url=normalized_source_url,
@@ -266,6 +277,7 @@ def build_import_preview(*, session: Session, user: User, bundle: ExportBundleCo
         reused_resource_count=reused_resource_count,
         new_personal_entry_count=new_personal_entry_count,
         existing_personal_entry_count=existing_personal_entry_count,
+        overwritten_personal_entry_count=overwritten_personal_entry_count,
         items=items,
     )
 
@@ -330,11 +342,29 @@ def create_personal_entry_from_contract(
     return entry
 
 
+def overwrite_personal_entry_from_contract(
+    *,
+    session: Session,
+    entry: UserResourceEntry,
+    contract: PersonalEntryContract,
+) -> UserResourceEntry:
+    entry.source_kind = contract.resource_source_kind
+    entry.personal_status = contract.personal_status
+    entry.personal_note = contract.personal_note
+    entry.rating = Decimal(str(contract.rating)) if contract.rating is not None else None
+    entry.private_tags = contract.private_tags
+    entry.saved_at = contract.saved_at
+    session.commit()
+    session.refresh(entry)
+    return entry
+
+
 def import_export_bundle(
     *,
     session: Session,
     user: User,
     bundle: ExportBundleContract,
+    mode: LibraryImportMode = LibraryImportMode.MERGE,
 ) -> LibraryImportCommitResponse:
     restore_tag_catalog(session=session, bundle=bundle)
     session.commit()
@@ -344,6 +374,7 @@ def import_export_bundle(
     reused_resource_count = 0
     created_personal_entry_count = 0
     existing_personal_entry_count = 0
+    overwritten_personal_entry_count = 0
 
     for contract in bundle.resources:
         normalized_source_url = normalize_source_url(contract.source_url)
@@ -370,7 +401,15 @@ def import_export_bundle(
 
         existing_entry = find_existing_user_entry(session=session, user=user, resource=resource)
         if existing_entry is not None:
-            existing_personal_entry_count += 1
+            if mode == LibraryImportMode.OVERWRITE:
+                overwrite_personal_entry_from_contract(
+                    session=session,
+                    entry=existing_entry,
+                    contract=personal_entry_contract,
+                )
+                overwritten_personal_entry_count += 1
+            else:
+                existing_personal_entry_count += 1
             continue
 
         create_personal_entry_from_contract(
@@ -386,4 +425,5 @@ def import_export_bundle(
         reused_resource_count=reused_resource_count,
         created_personal_entry_count=created_personal_entry_count,
         existing_personal_entry_count=existing_personal_entry_count,
+        overwritten_personal_entry_count=overwritten_personal_entry_count,
     )

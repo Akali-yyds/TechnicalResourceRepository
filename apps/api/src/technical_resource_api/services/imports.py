@@ -1,10 +1,14 @@
 from technical_resource_api.core.errors import ConflictError
+from technical_resource_api.models import User
+from technical_resource_api.models.enums import UserRole
 from technical_resource_api.models.enums import TagFacet
 from technical_resource_api.schemas.contracts import ResourceImportContract
 from technical_resource_api.schemas.imports import ImportPreview, QuickImportRequest
 from technical_resource_api.schemas.resources import ResourceCreateRequest
 from technical_resource_api.schemas.tags import ResourceTagInput
 from technical_resource_api.services.resources import (
+    apply_admin_import_state,
+    create_owned_resource_entry,
     create_resource,
     get_duplicate_resource,
     normalize_resource_name,
@@ -80,8 +84,13 @@ def contract_to_create_request(payload: ResourceImportContract) -> ResourceCreat
     )
 
 
-def import_resource_contract(*, session, payload: ResourceImportContract):
+def import_resource_contract(*, session, payload: ResourceImportContract, actor: User):
     preview = build_import_preview(session=session, payload=payload)
     if preview.duplicate_detected:
         raise ConflictError("A resource with the same normalized source URL already exists")
-    return create_resource(session=session, payload=contract_to_create_request(payload))
+    resource = create_resource(session=session, payload=contract_to_create_request(payload))
+    if actor.role == UserRole.ADMIN:
+        return apply_admin_import_state(session=session, resource=resource)
+
+    create_owned_resource_entry(session=session, user=actor, resource=resource)
+    return resource

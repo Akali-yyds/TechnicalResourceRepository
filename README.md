@@ -65,5 +65,7 @@ new-react-template/
   frontend types.
 - Runtime models remain owned by each platform implementation. The backend uses
   `Pydantic`; the frontend consumes generated TypeScript types.
+- To bootstrap an admin account locally, add one or more emails to
+  `ADMIN_EMAILS` in the backend environment before registering that user.
 - If you want GitHub metadata enrichment to use higher rate limits, configure
   `GITHUB_TOKEN` in the backend environment.

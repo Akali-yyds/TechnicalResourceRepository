@@ -4,23 +4,25 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { EmptyState } from "@/components/empty-state";
+import { ResourceFilterPanel } from "@/components/resource-filter-panel";
 import {
   ApiRequestError,
   getCurrentUser,
   getMyResources,
   getTags,
+  submitResourceForReview,
   updatePersonalResourceEntry,
 } from "@/lib/api";
-import {
-  facetLinks,
-  personalStatusOptions,
-  resourceTypes,
-  sortOptions,
-  sourceTypes,
-} from "@/lib/resource-browser";
-import { buildLibraryListQuery, readQueryValue, type SearchParamsRecord } from "@/lib/resource-filters";
+import { personalStatusOptions } from "@/lib/resource-browser";
+import { buildLibraryListQuery, type SearchParamsRecord } from "@/lib/resource-filters";
 import type { PersonalResourceStatus, TagResponse, UserResourceSummary, UserResponse } from "@/lib/contracts";
-import { formatDateTime, formatFacetLabel, formatPersonalStatusLabel, readCookie } from "@/lib/utils";
+import {
+  formatDateTime,
+  formatFacetLabel,
+  formatPersonalStatusLabel,
+  formatReviewStatusLabel,
+  readCookie,
+} from "@/lib/utils";
 
 type DraftState = {
   personal_status: PersonalResourceStatus;
@@ -71,8 +73,6 @@ export function LibraryPanel() {
   const searchParams = useSearchParams();
   const paramsRecord = useMemo(() => toRecord(searchParams), [searchParams]);
   const query = useMemo(() => buildLibraryListQuery(paramsRecord), [paramsRecord]);
-  const currentSort = query.sort ?? "recent_created";
-  const currentStatus = readQueryValue(paramsRecord, "personal_status") ?? "";
   const queryString = searchParams.toString();
 
   const [currentUser, setCurrentUser] = useState<UserResponse | null>(null);
@@ -167,103 +167,45 @@ export function LibraryPanel() {
     });
   };
 
+  const handleSubmitReview = (resourceId: string) => {
+    setMessage("");
+    setError("");
+
+    startTransition(async () => {
+      try {
+        const reviewedResource = await submitResourceForReview(resourceId);
+        setResources((current) =>
+          current.map((entry) =>
+            entry.resource_id === resourceId
+              ? { ...entry, resource: reviewedResource }
+              : entry,
+          ),
+        );
+        setMessage("资源已提交到公共审核队列。");
+      } catch (caughtError) {
+        setError(
+          caughtError instanceof ApiRequestError
+            ? caughtError.message
+            : "提交审核失败，请稍后再试。",
+        );
+      }
+    });
+  };
+
   const exportHref = `${getApiBaseUrl()}/api/library/export`;
 
   return (
     <div className="grid gap-6 pb-10 2xl:grid-cols-[360px_minmax(0,1fr)] xl:pb-14">
-      <aside className="animated-entry surface-panel h-fit rounded-[30px] p-6 2xl:sticky 2xl:top-28" data-delay="1">
-        <p className="eyebrow mb-3 text-[0.68rem]">Private Library Filters</p>
-        <h1 className="text-2xl font-semibold text-white">个人库筛选器</h1>
-        <p className="mt-3 text-sm leading-7 text-white/64">
-          用和资源库相同的方式检索你的私有资源，同时把个人状态、备注和个人判断一起纳入日常整理。
-        </p>
-
-        <form className="mt-5 space-y-4" action="/library" method="get">
-          <input
-            className="form-input"
-            name="q"
-            placeholder="搜索名称、摘要、备注或私有标签"
-            defaultValue={readQueryValue(paramsRecord, "q")}
-          />
-
-          <select className="form-select" name="sort" defaultValue={currentSort}>
-            {sortOptions.map((item) => (
-              <option key={item.value} value={item.value}>
-                {item.label}
-              </option>
-            ))}
-          </select>
-
-          <select
-            className="form-select"
-            name="personal_status"
-            defaultValue={currentStatus}
-          >
-            <option value="">全部个人状态</option>
-            {personalStatusOptions.map((item) => (
-              <option key={item.value} value={item.value}>
-                {item.label}
-              </option>
-            ))}
-          </select>
-
-          <select
-            className="form-select"
-            name="resource_type"
-            defaultValue={readQueryValue(paramsRecord, "resource_type")}
-          >
-            <option value="">全部资源类型</option>
-            {resourceTypes.map((item) => (
-              <option key={item} value={item}>
-                {item}
-              </option>
-            ))}
-          </select>
-
-          <select
-            className="form-select"
-            name="source_type"
-            defaultValue={readQueryValue(paramsRecord, "source_type")}
-          >
-            <option value="">全部来源类型</option>
-            {sourceTypes.map((item) => (
-              <option key={item} value={item}>
-                {item}
-              </option>
-            ))}
-          </select>
-
-          <button type="submit" className="primary-button w-full">
-            应用筛选
-          </button>
-        </form>
-
-        <div className="mt-7 space-y-5">
-          {facetLinks.map((facet) => {
-            const facetTags = tags.filter((tag) => tag.facet === facet.facet).slice(0, 8);
-            if (!facetTags.length) {
-              return null;
-            }
-
-            return (
-              <section key={facet.key}>
-                <p className="mb-3 text-sm font-semibold text-white">{facet.label}</p>
-                <div className="flex flex-wrap gap-2">
-                  {facetTags.map((tag) => (
-                    <Link
-                      key={tag.id}
-                      href={`/library?${facet.key}=${encodeURIComponent(tag.slug)}`}
-                      className="chip transition hover:border-white/28 hover:bg-white/10"
-                    >
-                      {tag.display_name_zh}
-                    </Link>
-                  ))}
-                </div>
-              </section>
-            );
-          })}
-        </div>
-      </aside>
+      <ResourceFilterPanel
+        eyebrow="Private Library Filters"
+        title="个人库筛选器"
+        description="用和资源库相同的方式检索你的私有资源，同时把个人状态、备注和个人判断一起纳入日常整理。"
+        action="/library"
+        paramsRecord={paramsRecord}
+        tags={tags}
+        basePath="/library"
+        showPersonalStatus
+      />
 
       <section className="space-y-5">
         <header className="animated-entry cut-corner-panel rounded-[30px] p-6" data-delay="2">
@@ -332,6 +274,11 @@ export function LibraryPanel() {
                             <span className="chip">{entry.source_kind}</span>
                             <span className="chip">{entry.resource.resource_type}</span>
                             <span className="chip">{formatDateTime(entry.resource.created_at)}</span>
+                            {entry.resource.public_state?.review_status ? (
+                              <span className="chip">
+                                审核 · {formatReviewStatusLabel(entry.resource.public_state.review_status)}
+                              </span>
+                            ) : null}
                           </div>
                           <h3 className="text-xl font-semibold text-white">{entry.resource.name}</h3>
                           <p className="mt-2 text-sm text-white/46">{entry.resource.source_url}</p>
@@ -345,8 +292,21 @@ export function LibraryPanel() {
                             查看详情
                           </Link>
                           {entry.source_kind === "owned" ? (
-                            <button type="button" className="ghost-button min-h-0 px-4 py-2 text-sm opacity-65" disabled>
-                              提交公共审核（P1）
+                            <button
+                              type="button"
+                              className="ghost-button min-h-0 px-4 py-2 text-sm"
+                              disabled={
+                                isPending ||
+                                entry.resource.public_state?.review_status === "pending" ||
+                                entry.resource.public_state?.review_status === "approved"
+                              }
+                              onClick={() => handleSubmitReview(entry.resource_id)}
+                            >
+                              {entry.resource.public_state?.review_status === "pending"
+                                ? "审核中"
+                                : entry.resource.public_state?.review_status === "approved"
+                                  ? "已发布"
+                                  : "提交公共审核"}
                             </button>
                           ) : null}
                         </div>
@@ -364,6 +324,15 @@ export function LibraryPanel() {
                           </span>
                         ))}
                       </div>
+
+                      {entry.resource.public_state?.admin_notes ? (
+                        <div className="rounded-[22px] border border-white/10 bg-white/[0.03] p-4">
+                          <p className="eyebrow mb-2 text-[0.62rem]">Moderation Feedback</p>
+                          <p className="text-sm leading-7 text-white/72">
+                            {entry.resource.public_state.admin_notes}
+                          </p>
+                        </div>
+                      ) : null}
 
                       <div className="grid gap-4 rounded-[24px] border border-white/8 bg-black/10 p-4 lg:grid-cols-[220px_1fr]">
                         <select

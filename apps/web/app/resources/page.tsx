@@ -1,13 +1,10 @@
 import Link from "next/link";
 import { EmptyState } from "@/components/empty-state";
+import { ResourceAdminActions } from "@/components/resource-admin-actions";
 import { ResourceCard } from "@/components/resource-card";
+import { ResourceFilterPanel } from "@/components/resource-filter-panel";
 import { getResources, getTags } from "@/lib/api";
-import { facetLinks, resourceTypes, sortOptions, sourceTypes } from "@/lib/resource-browser";
-import {
-  buildResourceListQuery,
-  readQueryValue,
-  type SearchParamsRecord,
-} from "@/lib/resource-filters";
+import { buildResourceListQuery, type SearchParamsRecord } from "@/lib/resource-filters";
 
 export const dynamic = "force-dynamic";
 
@@ -26,90 +23,18 @@ export default async function ResourcesPage({ searchParams }: PageProps) {
 
   const resources = resourcesResponse?.data ?? [];
   const tags = tagsResponse?.data ?? [];
-  const currentSort = query.sort ?? "recent_created";
 
   return (
     <div className="grid gap-6 pb-10 2xl:grid-cols-[360px_minmax(0,1fr)] xl:pb-14">
-      <aside className="animated-entry surface-panel h-fit rounded-[30px] p-6 2xl:sticky 2xl:top-28" data-delay="1">
-        <p className="eyebrow mb-3 text-[0.68rem]">Search Console</p>
-        <h1 className="text-2xl font-semibold text-white">公共资源库筛选器</h1>
-        <p className="mt-3 text-sm leading-7 text-white/64">
-          资源库默认展示公共资源。你可以按关键字、排序、资源类型、来源类型和标签分面快速缩小范围。
-        </p>
-
-        <form className="mt-5 space-y-4" action="/resources" method="get">
-          <input
-            className="form-input"
-            name="q"
-            placeholder="输入关键字，例如 fastapi / rag / agent"
-            defaultValue={readQueryValue(resolvedSearchParams, "q")}
-          />
-
-          <select className="form-select" name="sort" defaultValue={currentSort}>
-            {sortOptions.map((item) => (
-              <option key={item.value} value={item.value}>
-                {item.label}
-              </option>
-            ))}
-          </select>
-
-          <select
-            className="form-select"
-            name="resource_type"
-            defaultValue={readQueryValue(resolvedSearchParams, "resource_type")}
-          >
-            <option value="">全部资源类型</option>
-            {resourceTypes.map((item) => (
-              <option key={item} value={item}>
-                {item}
-              </option>
-            ))}
-          </select>
-
-          <select
-            className="form-select"
-            name="source_type"
-            defaultValue={readQueryValue(resolvedSearchParams, "source_type")}
-          >
-            <option value="">全部来源类型</option>
-            {sourceTypes.map((item) => (
-              <option key={item} value={item}>
-                {item}
-              </option>
-            ))}
-          </select>
-
-          <button type="submit" className="primary-button w-full">
-            应用筛选
-          </button>
-        </form>
-
-        <div className="mt-7 space-y-5">
-          {facetLinks.map((facet) => {
-            const facetTags = tags.filter((tag) => tag.facet === facet.facet).slice(0, 8);
-            if (!facetTags.length) {
-              return null;
-            }
-
-            return (
-              <section key={facet.key}>
-                <p className="mb-3 text-sm font-semibold text-white">{facet.label}</p>
-                <div className="flex flex-wrap gap-2">
-                  {facetTags.map((tag) => (
-                    <Link
-                      key={tag.id}
-                      href={`/resources?${facet.key}=${encodeURIComponent(tag.slug)}`}
-                      className="chip transition hover:border-white/28 hover:bg-white/10"
-                    >
-                      {tag.display_name_zh}
-                    </Link>
-                  ))}
-                </div>
-              </section>
-            );
-          })}
-        </div>
-      </aside>
+      <ResourceFilterPanel
+        eyebrow="Search Console"
+        title="公共资源库筛选器"
+        description="资源库默认展示公共资源。你可以按关键词、排序、资源类型、来源类型和标签分面快速缩小范围。"
+        action="/resources"
+        paramsRecord={resolvedSearchParams}
+        tags={tags}
+        basePath="/resources"
+      />
 
       <section className="space-y-5">
         <header className="animated-entry cut-corner-panel rounded-[30px] p-6" data-delay="2">
@@ -118,12 +43,33 @@ export default async function ResourcesPage({ searchParams }: PageProps) {
               <p className="eyebrow mb-2 text-[0.68rem]">Resource Explorer</p>
               <h2 className="text-3xl font-semibold text-white">公共资源库</h2>
               <p className="mt-3 max-w-3xl text-sm leading-7 text-white/64">
-                这里展示已经进入公共资源库的资源，可进一步加入个人库继续做个人层判断与沉淀。
+                这里展示已经进入公共资源库的资源，你可以进一步加入个人库继续做个人层判断与沉淀。
               </p>
             </div>
             <span className="chip is-accent">{resourcesResponse?.meta?.total ?? resources.length} 条结果</span>
           </div>
+
+          <div className="mt-5 flex flex-wrap gap-3">
+            <Link href="/import" className="ghost-button min-h-0 px-4 py-2 text-sm">
+              导入新的公共候选资源
+            </Link>
+            <ResourceAdminActions />
+            <span className="chip">列表中可直接加入个人库</span>
+          </div>
         </header>
+
+        <section className="animated-entry surface-panel rounded-[28px] p-6" data-delay="3">
+          <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+            <div>
+              <p className="eyebrow mb-2 text-[0.68rem]">Featured Shelf</p>
+              <h3 className="text-2xl font-semibold text-white">精选资源位预留</h3>
+              <p className="mt-3 max-w-3xl text-sm leading-7 text-white/62">
+                这里预留给后续的精选资源、推荐资源和运营位。当前阶段先保留结构，方便下一步接入管理员配置和公共资源治理策略。
+              </p>
+            </div>
+            <span className="chip">P1 后续配置接入</span>
+          </div>
+        </section>
 
         <div className="grid gap-4">
           {resources.length ? (
@@ -131,7 +77,7 @@ export default async function ResourcesPage({ searchParams }: PageProps) {
           ) : (
             <EmptyState
               title="没有匹配到资源"
-              description="可以换一个关键字，或者先到导入页录入新的资源样本。"
+              description="可以换一个关键词，或者先到导入页录入新的资源样本。"
             />
           )}
         </div>

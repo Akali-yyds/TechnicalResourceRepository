@@ -4,7 +4,12 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from technical_resource_api.models.enums import PersonalResourceStatus, ResourceType, SourceType
+from technical_resource_api.models.enums import (
+    PersonalResourceStatus,
+    PublicVersionStatus,
+    ResourceType,
+    SourceType,
+)
 from technical_resource_api.schemas.tags import ResourceTagAssignmentResponse, ResourceTagInput
 
 
@@ -63,6 +68,17 @@ class ResourcePublicStateSummary(ResourceBaseModel):
     version_status: str
 
 
+class ResourcePublicStateLogItem(ResourceBaseModel):
+    id: UUID
+    resource_id: UUID
+    actor_user_id: UUID
+    actor_name: str
+    before_state: dict
+    after_state: dict
+    notes: str
+    created_at: datetime
+
+
 class ResourceSummary(ResourceBaseModel):
     id: UUID
     name: str
@@ -95,6 +111,15 @@ class ResourceResponse(ResourceSummary):
 
 class ResourceArchiveRequest(BaseModel):
     is_archived: bool = True
+
+
+class ResourcePublicStateUpdateRequest(BaseModel):
+    is_public: bool | None = None
+    is_featured: bool | None = None
+    is_archived: bool | None = None
+    display_order: int | None = Field(default=None, ge=0)
+    admin_notes: str | None = None
+    version_status: PublicVersionStatus | None = None
 
 
 class PersonalResourceEntryUpdateRequest(BaseModel):

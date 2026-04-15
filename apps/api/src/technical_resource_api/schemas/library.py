@@ -1,4 +1,11 @@
+from enum import StrEnum
+
 from pydantic import BaseModel, ConfigDict
+
+
+class LibraryImportMode(StrEnum):
+    MERGE = "merge"
+    OVERWRITE = "overwrite"
 
 
 class LibraryImportPreviewItem(BaseModel):
@@ -17,6 +24,7 @@ class LibraryImportPreviewResponse(BaseModel):
     reused_resource_count: int
     new_personal_entry_count: int
     existing_personal_entry_count: int
+    overwritten_personal_entry_count: int
     items: list[LibraryImportPreviewItem]
 
 
@@ -25,3 +33,4 @@ class LibraryImportCommitResponse(BaseModel):
     reused_resource_count: int
     created_personal_entry_count: int
     existing_personal_entry_count: int
+    overwritten_personal_entry_count: int

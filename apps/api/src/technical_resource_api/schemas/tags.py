@@ -28,6 +28,19 @@ class TagCreateRequest(BaseModel):
     is_active: bool = True
 
 
+class TagUpdateRequest(BaseModel):
+    display_name_zh: str | None = Field(default=None, min_length=1, max_length=120)
+    slug: str | None = Field(default=None, max_length=120)
+    display_name_en: str | None = Field(default=None, max_length=120)
+    aliases: list[str] | None = None
+    description: str | None = None
+    is_active: bool | None = None
+
+
+class TagMergeRequest(BaseModel):
+    target_tag_id: UUID
+
+
 class TagResponse(TagBaseModel):
     id: UUID
     facet: str

@@ -4,6 +4,58 @@
  */
 
 export interface paths {
+    "/api/admin/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Users Endpoint */
+        get: operations["list_users_endpoint_api_admin_users_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/users/{user_id}/role": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update User Role Endpoint */
+        patch: operations["update_user_role_endpoint_api_admin_users__user_id__role_patch"];
+        trace?: never;
+    };
+    "/api/admin/invites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Admin Invites Endpoint */
+        get: operations["list_admin_invites_endpoint_api_admin_invites_get"];
+        put?: never;
+        /** Create Admin Invite Endpoint */
+        post: operations["create_admin_invite_endpoint_api_admin_invites_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/register": {
         parameters: {
             query?: never;
@@ -15,6 +67,23 @@ export interface paths {
         put?: never;
         /** Register Endpoint */
         post: operations["register_endpoint_api_auth_register_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/admin/register": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Register Admin Endpoint */
+        post: operations["register_admin_endpoint_api_auth_admin_register_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -174,6 +243,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/review/submissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Review Submissions Endpoint */
+        get: operations["list_review_submissions_endpoint_api_review_submissions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/review/submissions/{resource_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Review Submission Endpoint */
+        patch: operations["review_submission_endpoint_api_review_submissions__resource_id__patch"];
+        trace?: never;
+    };
+    "/api/review/submissions/{resource_id}/merge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Merge Submission Endpoint */
+        post: operations["merge_submission_endpoint_api_review_submissions__resource_id__merge_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/review/submissions/{resource_id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Review Submission History Endpoint */
+        get: operations["list_review_submission_history_endpoint_api_review_submissions__resource_id__history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/resources": {
         parameters: {
             query?: never;
@@ -245,6 +382,40 @@ export interface paths {
         patch: operations["archive_resource_endpoint_api_resources__resource_id__archive_patch"];
         trace?: never;
     };
+    "/api/resources/{resource_id}/public-state": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Resource Public State Endpoint */
+        patch: operations["update_resource_public_state_endpoint_api_resources__resource_id__public_state_patch"];
+        trace?: never;
+    };
+    "/api/resources/{resource_id}/public-history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Resource Public History Endpoint */
+        get: operations["list_resource_public_history_endpoint_api_resources__resource_id__public_history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/resources/{resource_id}/save": {
         parameters: {
             query?: never;
@@ -296,6 +467,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/resources/{resource_id}/submit-review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Submit Review Endpoint */
+        post: operations["submit_review_endpoint_api_resources__resource_id__submit_review_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tags": {
         parameters: {
             query?: never;
@@ -308,6 +496,40 @@ export interface paths {
         put?: never;
         /** Create Tag Endpoint */
         post: operations["create_tag_endpoint_api_tags_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tags/{tag_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Tag Endpoint */
+        patch: operations["update_tag_endpoint_api_tags__tag_id__patch"];
+        trace?: never;
+    };
+    "/api/tags/{tag_id}/merge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Merge Tag Endpoint */
+        post: operations["merge_tag_endpoint_api_tags__tag_id__merge_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -335,6 +557,98 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AdminInviteCreateRequest */
+        AdminInviteCreateRequest: {
+            /**
+             * Email
+             * Format: email
+             */
+            email: string;
+            /**
+             * Expires In Days
+             * @default 7
+             */
+            expires_in_days: number;
+        };
+        /** AdminInviteResponse */
+        AdminInviteResponse: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Email
+             * Format: email
+             */
+            email: string;
+            /** Token */
+            token: string;
+            /** Invite Url */
+            invite_url: string;
+            /**
+             * Created By User Id
+             * Format: uuid
+             */
+            created_by_user_id: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Used At */
+            used_at: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** AdminRegisterRequest */
+        AdminRegisterRequest: {
+            /** Invite Token */
+            invite_token: string;
+            /**
+             * Email
+             * Format: email
+             */
+            email: string;
+            /** Display Name */
+            display_name: string;
+            /** Password */
+            password: string;
+        };
+        /** AdminUserSummary */
+        AdminUserSummary: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Email
+             * Format: email
+             */
+            email: string;
+            /** Display Name */
+            display_name: string;
+            role: components["schemas"]["UserRole"];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /**
+             * Admin Invite Count
+             * @default 0
+             */
+            admin_invite_count: number;
+        };
         /** ApiError */
         ApiError: {
             /** Code */
@@ -345,6 +659,18 @@ export interface components {
             details?: {
                 [key: string]: unknown;
             }[] | null;
+        };
+        /** ApiResponse[AdminInviteResponse] */
+        ApiResponse_AdminInviteResponse_: {
+            data?: components["schemas"]["AdminInviteResponse"] | null;
+            error?: components["schemas"]["ApiError"] | null;
+            meta?: components["schemas"]["ResponseMeta"] | null;
+        };
+        /** ApiResponse[AdminUserSummary] */
+        ApiResponse_AdminUserSummary_: {
+            data?: components["schemas"]["AdminUserSummary"] | null;
+            error?: components["schemas"]["ApiError"] | null;
+            meta?: components["schemas"]["ResponseMeta"] | null;
         };
         /** ApiResponse[AuthSessionResponse] */
         ApiResponse_AuthSessionResponse_: {
@@ -400,10 +726,45 @@ export interface components {
             error?: components["schemas"]["ApiError"] | null;
             meta?: components["schemas"]["ResponseMeta"] | null;
         };
+        /** ApiResponse[list[AdminInviteResponse]] */
+        ApiResponse_list_AdminInviteResponse__: {
+            /** Data */
+            data?: components["schemas"]["AdminInviteResponse"][] | null;
+            error?: components["schemas"]["ApiError"] | null;
+            meta?: components["schemas"]["ResponseMeta"] | null;
+        };
+        /** ApiResponse[list[AdminUserSummary]] */
+        ApiResponse_list_AdminUserSummary__: {
+            /** Data */
+            data?: components["schemas"]["AdminUserSummary"][] | null;
+            error?: components["schemas"]["ApiError"] | null;
+            meta?: components["schemas"]["ResponseMeta"] | null;
+        };
+        /** ApiResponse[list[ResourcePublicStateLogItem]] */
+        ApiResponse_list_ResourcePublicStateLogItem__: {
+            /** Data */
+            data?: components["schemas"]["ResourcePublicStateLogItem"][] | null;
+            error?: components["schemas"]["ApiError"] | null;
+            meta?: components["schemas"]["ResponseMeta"] | null;
+        };
         /** ApiResponse[list[ResourceSummary]] */
         ApiResponse_list_ResourceSummary__: {
             /** Data */
             data?: components["schemas"]["ResourceSummary"][] | null;
+            error?: components["schemas"]["ApiError"] | null;
+            meta?: components["schemas"]["ResponseMeta"] | null;
+        };
+        /** ApiResponse[list[ReviewActionLogItem]] */
+        ApiResponse_list_ReviewActionLogItem__: {
+            /** Data */
+            data?: components["schemas"]["ReviewActionLogItem"][] | null;
+            error?: components["schemas"]["ApiError"] | null;
+            meta?: components["schemas"]["ResponseMeta"] | null;
+        };
+        /** ApiResponse[list[ReviewQueueItem]] */
+        ApiResponse_list_ReviewQueueItem__: {
+            /** Data */
+            data?: components["schemas"]["ReviewQueueItem"][] | null;
             error?: components["schemas"]["ApiError"] | null;
             meta?: components["schemas"]["ResponseMeta"] | null;
         };
@@ -471,7 +832,14 @@ export interface components {
             created_personal_entry_count: number;
             /** Existing Personal Entry Count */
             existing_personal_entry_count: number;
+            /** Overwritten Personal Entry Count */
+            overwritten_personal_entry_count: number;
         };
+        /**
+         * LibraryImportMode
+         * @enum {string}
+         */
+        LibraryImportMode: "merge" | "overwrite";
         /** LibraryImportPreviewItem */
         LibraryImportPreviewItem: {
             /** Resource Key */
@@ -500,6 +868,8 @@ export interface components {
             new_personal_entry_count: number;
             /** Existing Personal Entry Count */
             existing_personal_entry_count: number;
+            /** Overwritten Personal Entry Count */
+            overwritten_personal_entry_count: number;
             /** Items */
             items: components["schemas"]["LibraryImportPreviewItem"][];
         };
@@ -706,6 +1076,41 @@ export interface components {
             /** @default current */
             version_status: components["schemas"]["PublicVersionStatus"];
         };
+        /** ResourcePublicStateLogItem */
+        ResourcePublicStateLogItem: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Resource Id
+             * Format: uuid
+             */
+            resource_id: string;
+            /**
+             * Actor User Id
+             * Format: uuid
+             */
+            actor_user_id: string;
+            /** Actor Name */
+            actor_name: string;
+            /** Before State */
+            before_state: {
+                [key: string]: unknown;
+            };
+            /** After State */
+            after_state: {
+                [key: string]: unknown;
+            };
+            /** Notes */
+            notes: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
         /** ResourcePublicStateSummary */
         ResourcePublicStateSummary: {
             /** Review Status */
@@ -722,6 +1127,20 @@ export interface components {
             admin_notes: string;
             /** Version Status */
             version_status: string;
+        };
+        /** ResourcePublicStateUpdateRequest */
+        ResourcePublicStateUpdateRequest: {
+            /** Is Public */
+            is_public?: boolean | null;
+            /** Is Featured */
+            is_featured?: boolean | null;
+            /** Is Archived */
+            is_archived?: boolean | null;
+            /** Display Order */
+            display_order?: number | null;
+            /** Admin Notes */
+            admin_notes?: string | null;
+            version_status?: components["schemas"]["PublicVersionStatus"] | null;
         };
         /** ResourceResponse */
         ResourceResponse: {
@@ -879,6 +1298,82 @@ export interface components {
             /** Total */
             total?: number | null;
         };
+        /** ReviewActionLogItem */
+        ReviewActionLogItem: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Resource Id
+             * Format: uuid
+             */
+            resource_id: string;
+            /**
+             * Actor User Id
+             * Format: uuid
+             */
+            actor_user_id: string;
+            /** Actor Name */
+            actor_name: string;
+            /** Action */
+            action: string;
+            /** Notes */
+            notes: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** ReviewDecisionRequest */
+        ReviewDecisionRequest: {
+            /** Decision */
+            decision: string;
+            /**
+             * Admin Notes
+             * @default
+             */
+            admin_notes: string;
+        };
+        /** ReviewMergeRequest */
+        ReviewMergeRequest: {
+            /**
+             * Target Resource Id
+             * Format: uuid
+             */
+            target_resource_id: string;
+            /**
+             * Admin Notes
+             * @default
+             */
+            admin_notes: string;
+        };
+        /** ReviewQueueItem */
+        ReviewQueueItem: {
+            resource: components["schemas"]["ResourceResponse"];
+            /**
+             * Submitter Id
+             * Format: uuid
+             */
+            submitter_id: string;
+            /** Submitter Name */
+            submitter_name: string;
+            /** Submitter Email */
+            submitter_email: string;
+            /**
+             * Submitted At
+             * Format: date-time
+             */
+            submitted_at: string;
+            /** Source Kind */
+            source_kind: string;
+            /** Duplicate Public Resource Id */
+            duplicate_public_resource_id?: string | null;
+            /** Duplicate Public Resource Name */
+            duplicate_public_resource_name?: string | null;
+        };
         /**
          * SourceType
          * @enum {string}
@@ -933,6 +1428,14 @@ export interface components {
          * @enum {string}
          */
         TagFacet: "scenario" | "technical" | "language" | "framework" | "dependency" | "form" | "resource" | "platform" | "personal_status";
+        /** TagMergeRequest */
+        TagMergeRequest: {
+            /**
+             * Target Tag Id
+             * Format: uuid
+             */
+            target_tag_id: string;
+        };
         /** TagResponse */
         TagResponse: {
             /**
@@ -954,6 +1457,21 @@ export interface components {
             description: string;
             /** Is Active */
             is_active: boolean;
+        };
+        /** TagUpdateRequest */
+        TagUpdateRequest: {
+            /** Display Name Zh */
+            display_name_zh?: string | null;
+            /** Slug */
+            slug?: string | null;
+            /** Display Name En */
+            display_name_en?: string | null;
+            /** Aliases */
+            aliases?: string[] | null;
+            /** Description */
+            description?: string | null;
+            /** Is Active */
+            is_active?: boolean | null;
         };
         /** UserResourceSummary */
         UserResourceSummary: {
@@ -990,6 +1508,7 @@ export interface components {
             email: string;
             /** Display Name */
             display_name: string;
+            role: components["schemas"]["UserRole"];
             /**
              * Created At
              * Format: date-time
@@ -1000,6 +1519,15 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+        };
+        /**
+         * UserRole
+         * @enum {string}
+         */
+        UserRole: "member" | "admin";
+        /** UserRoleUpdateRequest */
+        UserRoleUpdateRequest: {
+            role: components["schemas"]["UserRole"];
         };
         /** ValidationError */
         ValidationError: {
@@ -1023,6 +1551,118 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    list_users_endpoint_api_admin_users_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_list_AdminUserSummary__"];
+                };
+            };
+        };
+    };
+    update_user_role_endpoint_api_admin_users__user_id__role_patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-CSRF-Token"?: string | null;
+            };
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserRoleUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_AdminUserSummary_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_admin_invites_endpoint_api_admin_invites_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_list_AdminInviteResponse__"];
+                };
+            };
+        };
+    };
+    create_admin_invite_endpoint_api_admin_invites_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-CSRF-Token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminInviteCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_AdminInviteResponse_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     register_endpoint_api_auth_register_post: {
         parameters: {
             query?: never;
@@ -1033,6 +1673,39 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["RegisterRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_AuthSessionResponse_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    register_admin_endpoint_api_auth_admin_register_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminRegisterRequest"];
             };
         };
         responses: {
@@ -1141,7 +1814,9 @@ export interface operations {
     quick_import_endpoint_api_imports_quick_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "X-CSRF-Token"?: string | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -1207,7 +1882,9 @@ export interface operations {
     commit_json_import_endpoint_api_imports_json_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "X-CSRF-Token"?: string | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -1259,7 +1936,9 @@ export interface operations {
     };
     preview_import_library_endpoint_api_library_import_preview_post: {
         parameters: {
-            query?: never;
+            query?: {
+                mode?: components["schemas"]["LibraryImportMode"];
+            };
             header?: {
                 "X-CSRF-Token"?: string | null;
             };
@@ -1294,7 +1973,9 @@ export interface operations {
     };
     import_library_endpoint_api_library_import_post: {
         parameters: {
-            query?: never;
+            query?: {
+                mode?: components["schemas"]["LibraryImportMode"];
+            };
             header?: {
                 "X-CSRF-Token"?: string | null;
             };
@@ -1327,6 +2008,131 @@ export interface operations {
             };
         };
     };
+    list_review_submissions_endpoint_api_review_submissions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_list_ReviewQueueItem__"];
+                };
+            };
+        };
+    };
+    review_submission_endpoint_api_review_submissions__resource_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-CSRF-Token"?: string | null;
+            };
+            path: {
+                resource_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewDecisionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_ResourceResponse_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    merge_submission_endpoint_api_review_submissions__resource_id__merge_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-CSRF-Token"?: string | null;
+            };
+            path: {
+                resource_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewMergeRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_ResourceResponse_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_review_submission_history_endpoint_api_review_submissions__resource_id__history_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                resource_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_list_ReviewActionLogItem__"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_resource_endpoint_api_resources_get: {
         parameters: {
             query?: {
@@ -1334,6 +2140,7 @@ export interface operations {
                 resource_type?: components["schemas"]["ResourceType"][] | null;
                 source_type?: components["schemas"]["SourceType"][] | null;
                 sort?: components["schemas"]["ResourceSortOption"];
+                featured_only?: boolean;
                 scenario_tags?: string[] | null;
                 technical_tags?: string[] | null;
                 language_tags?: string[] | null;
@@ -1582,6 +2389,74 @@ export interface operations {
             };
         };
     };
+    update_resource_public_state_endpoint_api_resources__resource_id__public_state_patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-CSRF-Token"?: string | null;
+            };
+            path: {
+                resource_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResourcePublicStateUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_ResourceResponse_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_resource_public_history_endpoint_api_resources__resource_id__public_history_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                resource_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_list_ResourcePublicStateLogItem__"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     save_resource_endpoint_api_resources__resource_id__save_post: {
         parameters: {
             query?: never;
@@ -1685,6 +2560,39 @@ export interface operations {
             };
         };
     };
+    submit_review_endpoint_api_resources__resource_id__submit_review_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-CSRF-Token"?: string | null;
+            };
+            path: {
+                resource_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_ResourceResponse_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_tags_endpoint_api_tags_get: {
         parameters: {
             query?: {
@@ -1735,6 +2643,80 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_TagResponse_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_tag_endpoint_api_tags__tag_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-CSRF-Token"?: string | null;
+            };
+            path: {
+                tag_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TagUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_TagResponse_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    merge_tag_endpoint_api_tags__tag_id__merge_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-CSRF-Token"?: string | null;
+            };
+            path: {
+                tag_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TagMergeRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };

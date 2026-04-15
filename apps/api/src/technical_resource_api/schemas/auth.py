@@ -3,6 +3,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
+from technical_resource_api.models.enums import UserRole
+
 
 class AuthBaseModel(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -12,6 +14,7 @@ class UserResponse(AuthBaseModel):
     id: UUID
     email: EmailStr
     display_name: str
+    role: UserRole
     created_at: datetime
     updated_at: datetime
 

@@ -1,9 +1,13 @@
 from sqlalchemy import Select, select
 from sqlalchemy.orm import Session
 
+from technical_resource_api.core.config import get_settings
 from technical_resource_api.core.security import hash_password, verify_password
 from technical_resource_api.models import User
+from technical_resource_api.models.enums import UserRole
 from technical_resource_api.schemas.auth import RegisterRequest
+
+settings = get_settings()
 
 
 def get_user_by_email(*, session: Session, email: str) -> User | None:
@@ -20,6 +24,7 @@ def register_user(*, session: Session, payload: RegisterRequest) -> User:
         email=payload.email.lower(),
         display_name=payload.display_name.strip(),
         password_hash=hash_password(payload.password),
+        role=UserRole.ADMIN if payload.email.lower() in {email.lower() for email in settings.admin_emails} else UserRole.MEMBER,
     )
     session.add(user)
     session.commit()

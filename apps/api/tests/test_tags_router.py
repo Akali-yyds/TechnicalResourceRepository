@@ -14,6 +14,8 @@ def test_tags_routes_are_registered() -> None:
     routes = {route.path for route in app.routes}
 
     assert "/api/tags" in routes
+    assert "/api/tags/{tag_id}" in routes
+    assert "/api/tags/{tag_id}/merge" in routes
 
 
 def test_list_tags_returns_enveloped_payload(monkeypatch) -> None:
@@ -57,7 +59,7 @@ def test_create_tag_requires_authentication() -> None:
 
 
 def test_create_tag_requires_csrf(monkeypatch) -> None:
-    app.dependency_overrides[get_current_user_entity] = lambda: SimpleNamespace(id=uuid4())
+    app.dependency_overrides[get_current_user_entity] = lambda: SimpleNamespace(id=uuid4(), role="admin")
 
     response = client.post(
         "/api/tags",
@@ -68,6 +70,51 @@ def test_create_tag_requires_csrf(monkeypatch) -> None:
             "description": "",
             "is_active": True,
         },
+    )
+
+    assert response.status_code == 403
+    assert response.json()["error"]["code"] == "forbidden"
+    app.dependency_overrides.clear()
+
+
+def test_member_cannot_create_tag() -> None:
+    app.dependency_overrides[get_current_user_entity] = lambda: SimpleNamespace(id=uuid4(), role="member")
+
+    response = client.post(
+        "/api/tags",
+        json={
+            "facet": "technical",
+            "display_name_zh": "Python",
+            "aliases": [],
+            "description": "",
+            "is_active": True,
+        },
+    )
+
+    assert response.status_code == 403
+    assert response.json()["error"]["code"] == "forbidden"
+    app.dependency_overrides.clear()
+
+
+def test_update_tag_requires_admin() -> None:
+    app.dependency_overrides[get_current_user_entity] = lambda: SimpleNamespace(id=uuid4(), role="member")
+
+    response = client.patch(
+        f"/api/tags/{uuid4()}",
+        json={"display_name_zh": "Python 3"},
+    )
+
+    assert response.status_code == 403
+    assert response.json()["error"]["code"] == "forbidden"
+    app.dependency_overrides.clear()
+
+
+def test_merge_tag_requires_admin() -> None:
+    app.dependency_overrides[get_current_user_entity] = lambda: SimpleNamespace(id=uuid4(), role="member")
+
+    response = client.post(
+        f"/api/tags/{uuid4()}/merge",
+        json={"target_tag_id": str(uuid4())},
     )
 
     assert response.status_code == 403

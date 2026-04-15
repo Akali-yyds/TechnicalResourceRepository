@@ -9,3 +9,9 @@ def test_normalize_tag_aliases_deduplicates_case_insensitively() -> None:
     aliases = normalize_tag_aliases(["Py", "python", " py ", "Python"])
 
     assert aliases == ["py", "python"]
+
+
+def test_normalize_tag_aliases_ignores_empty_values() -> None:
+    aliases = normalize_tag_aliases(["", "  ", "RAG", "rag", "RAG  "])
+
+    assert aliases == ["rag"]

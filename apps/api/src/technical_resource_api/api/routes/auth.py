@@ -10,8 +10,11 @@ from technical_resource_api.core.config import get_settings
 from technical_resource_api.core.errors import AuthenticationError, AuthorizationError, ConflictError
 from technical_resource_api.core.security import create_access_token, decode_access_token
 from technical_resource_api.models import User
+from technical_resource_api.models.enums import UserRole
+from technical_resource_api.schemas.admin import AdminRegisterRequest
 from technical_resource_api.schemas.common import ApiResponse
 from technical_resource_api.schemas.auth import AuthSessionResponse, LoginRequest, RegisterRequest, UserResponse
+from technical_resource_api.services.admin import get_admin_invite_by_token, register_admin_with_invite
 from technical_resource_api.services.auth import authenticate_user, get_user_by_id, register_user
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -81,6 +84,12 @@ def get_current_user(current_user: User = Depends(get_current_user_entity)) -> U
     return UserResponse.model_validate(current_user)
 
 
+def require_admin_user(current_user: User = Depends(get_current_user_entity)) -> User:
+    if current_user.role != UserRole.ADMIN:
+        raise AuthorizationError("Administrator access required")
+    return current_user
+
+
 @router.post("/register", response_model=ApiResponse[AuthSessionResponse], status_code=status.HTTP_201_CREATED)
 def register_endpoint(
     payload: RegisterRequest,
@@ -89,6 +98,34 @@ def register_endpoint(
 ) -> ApiResponse[AuthSessionResponse]:
     try:
         user = register_user(session=session, payload=payload)
+    except ValueError as exc:
+        raise ConflictError(str(exc)) from exc
+
+    csrf_token = build_csrf_token()
+    attach_auth_cookies(response, user_id=user.id, csrf_token=csrf_token)
+    return ok_response(data=AuthSessionResponse(user=UserResponse.model_validate(user), csrf_token=csrf_token))
+
+
+@router.post("/admin/register", response_model=ApiResponse[AuthSessionResponse], status_code=status.HTTP_201_CREATED)
+def register_admin_endpoint(
+    payload: AdminRegisterRequest,
+    response: Response,
+    session: Session = Depends(get_session),
+) -> ApiResponse[AuthSessionResponse]:
+    invite = get_admin_invite_by_token(session=session, token=payload.invite_token)
+    if invite is None:
+        raise AuthenticationError("Invalid administrator invite")
+
+    try:
+        user = register_admin_with_invite(
+            session=session,
+            invite=invite,
+            payload=RegisterRequest(
+                email=payload.email,
+                display_name=payload.display_name,
+                password=payload.password,
+            ),
+        )
     except ValueError as exc:
         raise ConflictError(str(exc)) from exc
 

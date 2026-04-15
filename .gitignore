@@ -1,27 +1,77 @@
-# Node / pnpm
+# ======================================
+# Monorepo dependencies / build cache
+# ======================================
 node_modules/
 .pnpm-store/
 .turbo/
 
-# Next.js
-.next/
-out/
+# Web build output
+apps/web/.next/
+apps/web/out/
+apps/web/coverage/
+apps/web/tsconfig.tsbuildinfo
+
+# Python build output
+apps/api/dist/
+build/
 dist/
 
-# Python / uv
-.venv/
+# ======================================
+# Python / uv local environment
+# ======================================
+apps/api/.venv/
+apps/api/.pytest_cache/
+apps/api/.ruff_cache/
+apps/api/.mypy_cache/
 __pycache__/
-.pytest_cache/
-.ruff_cache/
-*.pyc
+*.py[cod]
+*.pyo
+*.pyd
+.coverage
+.coverage.*
+htmlcov/
 
-# Env / local config
+# ======================================
+# Local environment files
+# Keep only templates in git
+# ======================================
 .env
 .env.*
+apps/api/.env
+apps/web/.env
+apps/web/.env.*
 !.env.example
 
+# ======================================
+# Logs / temp files
+# ======================================
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+tmp/
+temp/
+
+# ======================================
 # OS / editor
+# ======================================
 .DS_Store
 Thumbs.db
+Desktop.ini
 .idea/
 .vscode/
+
+# ======================================
+# Deployment / local platform files
+# ======================================
+.vercel/
+
+# ======================================
+# Keep these tracked
+# - pnpm-lock.yaml
+# - apps/api/uv.lock
+# - packages/shared/generated/openapi.json
+# - packages/shared/generated/api-types.d.ts
+# - .env.example
+# ======================================

@@ -18,6 +18,15 @@ const personalStatusMap: Record<string, string> = {
   discarded: "已放弃",
 };
 
+const reviewStatusMap: Record<string, string> = {
+  draft: "草稿",
+  submitted: "已提交",
+  pending: "审核中",
+  approved: "已通过",
+  rejected: "已驳回",
+  merged: "已合并",
+};
+
 export function formatDateTime(value: string): string {
   try {
     return new Intl.DateTimeFormat("zh-CN", {
@@ -38,6 +47,10 @@ export function formatFacetLabel(facet: string): string {
 
 export function formatPersonalStatusLabel(status: string): string {
   return personalStatusMap[status] ?? status;
+}
+
+export function formatReviewStatusLabel(status: string): string {
+  return reviewStatusMap[status] ?? status;
 }
 
 export function readCookie(name: string): string | null {

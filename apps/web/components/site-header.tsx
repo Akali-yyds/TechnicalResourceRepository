@@ -7,7 +7,6 @@ import { SessionNav } from "@/components/session-nav";
 const navItems = [
   { href: "/", label: "首页" },
   { href: "/resources", label: "资源库" },
-  { href: "/tags", label: "标签" },
   { href: "/import", label: "导入" },
   { href: "/library", label: "个人库" },
 ];

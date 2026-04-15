@@ -21,6 +21,7 @@ class Settings(BaseSettings):
     cors_origins: list[str] = Field(
         default_factory=lambda: ["http://localhost:3000", "http://127.0.0.1:3000"]
     )
+    admin_emails: list[str] = Field(default_factory=list)
     github_api_base_url: str = "https://api.github.com"
     github_token: str | None = None
     outbound_request_timeout_seconds: float = 10.0

@@ -62,3 +62,15 @@ class PersonalResourceSourceKind(StrEnum):
     OWNED = "owned"
     PUBLIC_REFERENCE = "public_reference"
     IMPORTED_SNAPSHOT = "imported_snapshot"
+
+
+class UserRole(StrEnum):
+    MEMBER = "member"
+    ADMIN = "admin"
+
+
+class ReviewAction(StrEnum):
+    SUBMITTED = "submitted"
+    APPROVED = "approved"
+    REJECTED = "rejected"
+    MERGED = "merged"

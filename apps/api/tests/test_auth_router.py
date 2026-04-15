@@ -16,6 +16,7 @@ def make_user_stub() -> SimpleNamespace:
         id=uuid4(),
         email="user@example.com",
         display_name="Demo User",
+        role="member",
         created_at=now,
         updated_at=now,
     )
@@ -25,6 +26,7 @@ def test_auth_routes_are_registered() -> None:
     routes = {route.path for route in app.routes}
 
     assert "/api/auth/register" in routes
+    assert "/api/auth/admin/register" in routes
     assert "/api/auth/login" in routes
     assert "/api/auth/logout" in routes
     assert "/api/auth/me" in routes
@@ -72,6 +74,31 @@ def test_logout_clears_auth_and_csrf_cookies() -> None:
     set_cookie_header = response.headers.get("set-cookie", "")
     assert "trr_access_token=\"\"" in set_cookie_header or "trr_access_token=" in set_cookie_header
     assert "trr_csrf_token=\"\"" in set_cookie_header or "trr_csrf_token=" in set_cookie_header
+
+
+def test_admin_register_with_invite_sets_admin_role(monkeypatch) -> None:
+    from technical_resource_api.api.routes import auth as auth_routes
+
+    invite = SimpleNamespace(token="valid-invite-token")
+    admin_user = make_user_stub()
+    admin_user.email = "admin@example.com"
+    admin_user.role = "admin"
+
+    monkeypatch.setattr(auth_routes, "get_admin_invite_by_token", lambda **_: invite)
+    monkeypatch.setattr(auth_routes, "register_admin_with_invite", lambda **_: admin_user)
+
+    response = client.post(
+        "/api/auth/admin/register",
+        json={
+            "invite_token": "valid-invite-token",
+            "email": "admin@example.com",
+            "display_name": "Admin User",
+            "password": "very-secure-password",
+        },
+    )
+
+    assert response.status_code == 201
+    assert response.json()["data"]["user"]["role"] == "admin"
 
 
 def settings_cookie_present(response, cookie_name: str) -> bool:

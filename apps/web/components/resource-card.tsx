@@ -1,20 +1,49 @@
+"use client";
+
 import Link from "next/link";
+import { useState, useTransition } from "react";
+import { ApiRequestError, saveResourceToLibrary } from "@/lib/api";
 import type { ResourceSummary } from "@/lib/contracts";
-import { formatDateTime, formatFacetLabel } from "@/lib/utils";
+import { formatDateTime, formatFacetLabel, readCookie } from "@/lib/utils";
 
 export function ResourceCard({
   resource,
   showSummary = true,
+  showLibraryAction = true,
 }: {
   resource: ResourceSummary;
   showSummary?: boolean;
+  showLibraryAction?: boolean;
 }) {
+  const [saved, setSaved] = useState(false);
+  const [message, setMessage] = useState("");
+  const [isPending, startTransition] = useTransition();
+
+  const canSave = Boolean(readCookie("trr_csrf_token"));
+
+  const handleSave = () => {
+    setMessage("");
+
+    startTransition(async () => {
+      try {
+        await saveResourceToLibrary(resource.id);
+        setSaved(true);
+        setMessage("已加入个人库");
+      } catch (caughtError) {
+        setMessage(
+          caughtError instanceof ApiRequestError ? caughtError.message : "加入个人库失败",
+        );
+      }
+    });
+  };
+
   return (
     <article className="surface-panel rounded-[28px] p-6 transition duration-200 hover:-translate-y-1">
       <div className="mb-4 flex flex-wrap items-center gap-2 text-xs text-white/55">
         <span className="chip is-accent">{resource.resource_type}</span>
         <span className="chip">{resource.source_type}</span>
         <span className="chip">{formatDateTime(resource.created_at)}</span>
+        {resource.public_state?.is_featured ? <span className="chip">精选</span> : null}
       </div>
 
       <div className="space-y-4">
@@ -24,9 +53,27 @@ export function ResourceCard({
             <p className="mt-2 truncate text-sm text-white/46">{resource.source_url}</p>
           </div>
 
-          <Link href={`/resources/${resource.id}`} className="ghost-button min-h-0 px-4 py-2 text-sm">
-            查看详情
-          </Link>
+          <div className="flex flex-wrap gap-2">
+            <Link href={`/resources/${resource.id}`} className="ghost-button min-h-0 px-4 py-2 text-sm">
+              查看详情
+            </Link>
+            {showLibraryAction ? (
+              canSave ? (
+                <button
+                  type="button"
+                  className="ghost-button min-h-0 px-4 py-2 text-sm"
+                  disabled={isPending || saved}
+                  onClick={handleSave}
+                >
+                  {saved ? "已加入个人库" : "加入个人库"}
+                </button>
+              ) : (
+                <Link href="/auth" className="ghost-button min-h-0 px-4 py-2 text-sm">
+                  登录后加入
+                </Link>
+              )
+            ) : null}
+          </div>
         </div>
 
         {showSummary ? (
@@ -44,6 +91,8 @@ export function ResourceCard({
             ))}
           </div>
         ) : null}
+
+        {message ? <p className="text-xs text-white/52">{message}</p> : null}
       </div>
     </article>
   );

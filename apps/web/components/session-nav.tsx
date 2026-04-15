@@ -91,7 +91,7 @@ export function SessionNav() {
       </button>
 
       {isOpen ? (
-        <div className="surface-panel absolute right-0 top-[calc(100%+0.75rem)] z-50 min-w-[230px] rounded-[24px] p-3">
+        <div className="surface-panel absolute right-0 top-[calc(100%+0.75rem)] z-50 min-w-[250px] rounded-[24px] p-3">
           <div className="border-b border-white/8 px-3 pb-3">
             <p className="text-sm font-semibold text-white">{currentUser.display_name}</p>
             <p className="mt-1 text-xs text-white/55">{currentUser.email}</p>
@@ -100,6 +100,16 @@ export function SessionNav() {
             <Link href="/library" className="ghost-button min-h-0 justify-start px-4 py-2 text-sm" onClick={() => setIsOpen(false)}>
               进入个人库
             </Link>
+            {currentUser.role === "admin" ? (
+              <>
+                <Link href="/review" className="ghost-button min-h-0 justify-start px-4 py-2 text-sm" onClick={() => setIsOpen(false)}>
+                  审核队列
+                </Link>
+                <Link href="/admin/users" className="ghost-button min-h-0 justify-start px-4 py-2 text-sm" onClick={() => setIsOpen(false)}>
+                  用户治理
+                </Link>
+              </>
+            ) : null}
             <Link href="/import" className="ghost-button min-h-0 justify-start px-4 py-2 text-sm" onClick={() => setIsOpen(false)}>
               继续导入
             </Link>

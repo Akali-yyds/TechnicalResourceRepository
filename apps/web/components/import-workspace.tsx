@@ -58,7 +58,13 @@ function buildPrompt(template: string, seed: ImportSeed): string {
     .replaceAll("{{notes}}", seed.notes.trim() || "无");
 }
 
-export function ImportWorkspace({ promptTemplate }: { promptTemplate: string }) {
+export function ImportWorkspace({
+  promptTemplate,
+  entryMode = "default",
+}: {
+  promptTemplate: string;
+  entryMode?: "default" | "admin-public";
+}) {
   const [tab, setTab] = useState<Tab>("resource");
   const [seed, setSeed] = useState<ImportSeed>({
     name: "",
@@ -75,12 +81,14 @@ export function ImportWorkspace({ promptTemplate }: { promptTemplate: string }) 
     duplicate_resource_id?: string | null;
   } | null>(null);
   const [libraryFile, setLibraryFile] = useState<File | null>(null);
+  const [libraryImportMode, setLibraryImportMode] = useState<"merge" | "overwrite">("merge");
   const [libraryPreview, setLibraryPreview] = useState<LibraryImportPreviewResponse | null>(null);
   const [libraryResult, setLibraryResult] = useState<LibraryImportCommitResponse | null>(null);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [createdResourceId, setCreatedResourceId] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
+  const commitBlockedByDuplicate = Boolean(preview?.duplicate_detected);
 
   const generationReady = useMemo(() => {
     return Boolean(seed.name.trim() && seed.source_type && seed.source_url.trim());
@@ -135,7 +143,11 @@ export function ImportWorkspace({ promptTemplate }: { promptTemplate: string }) 
       try {
         const result = await validateImport(parseJsonPayload());
         setPreview(result.preview);
-        setMessage("JSON 结构校验通过，可以继续预览确认后入库。");
+        setMessage(
+          result.preview.duplicate_detected
+            ? "JSON 结构校验通过，但发现了重复资源。请先查看已有条目，避免重复入库。"
+            : "JSON 结构校验通过，可以继续预览确认后入库。",
+        );
       } catch (caughtError) {
         setPreview(null);
         setError(formatApiError(caughtError, "校验失败，请检查 JSON 格式和字段内容。"));
@@ -170,9 +182,13 @@ export function ImportWorkspace({ promptTemplate }: { promptTemplate: string }) 
 
     startTransition(async () => {
       try {
-        const result = await previewLibraryImport(libraryFile);
+        const result = await previewLibraryImport(libraryFile, libraryImportMode);
         setLibraryPreview(result);
-        setMessage("ZIP 导入预览已生成，可以继续执行合并导入。");
+        setMessage(
+          libraryImportMode === "overwrite"
+            ? "ZIP 覆盖导入预览已生成。现有个人条目会被导入包内容覆盖。"
+            : "ZIP 导入预览已生成，可以继续执行合并导入。",
+        );
       } catch (caughtError) {
         setLibraryPreview(null);
         setError(formatApiError(caughtError, "导入预览失败，请确认 ZIP 包格式正确。"));
@@ -191,9 +207,13 @@ export function ImportWorkspace({ promptTemplate }: { promptTemplate: string }) 
 
     startTransition(async () => {
       try {
-        const result = await commitLibraryImport(libraryFile);
+        const result = await commitLibraryImport(libraryFile, libraryImportMode);
         setLibraryResult(result);
-        setMessage("个人库 ZIP 已成功导入。");
+        setMessage(
+          libraryImportMode === "overwrite"
+            ? "个人库 ZIP 已按覆盖模式导入。"
+            : "个人库 ZIP 已成功导入。",
+        );
       } catch (caughtError) {
         setError(formatApiError(caughtError, "导入失败，请稍后再试。"));
       }
@@ -207,8 +227,14 @@ export function ImportWorkspace({ promptTemplate }: { promptTemplate: string }) 
         <h1 className="text-4xl font-semibold text-white sm:text-5xl">资源导入工作台</h1>
         <p className="mt-5 max-w-3xl text-sm leading-8 text-white/68">
           普通资源导入现在统一成一条主线：填写最小种子信息，动态生成单次 AI 模板，复制给 LLM，拿回
-          JSON 后再粘贴回平台做校验、预览和入库。
+          JSON 后再粘贴回平台做校验、预览和入库。最终提交入库需要登录后的浏览器会话。
         </p>
+
+        {entryMode === "admin-public" ? (
+          <div className="mt-6 rounded-[24px] border border-white/10 bg-white/[0.04] p-4 text-sm leading-7 text-white/72">
+            你是从管理员公共库入口进入的。当前账号如果拥有管理员权限，导入成功后的资源会直接进入公共资源库；普通用户仍然会落到个人库。
+          </div>
+        ) : null}
 
         <div className="mt-8 grid gap-4 md:grid-cols-4">
           {[
@@ -337,7 +363,31 @@ export function ImportWorkspace({ promptTemplate }: { promptTemplate: string }) 
         ) : (
           <div className="mt-6 space-y-4">
             <div className="glass-panel rounded-[28px] p-4 text-sm leading-7 text-white/68">
-              从个人库页导出的 ZIP 可以在这里恢复。流程会先做冲突预览，再执行合并导入。
+              从个人库页导出的 ZIP 可以在这里恢复。流程会先做冲突预览，再执行合并导入或覆盖导入。
+            </div>
+            <div className="glass-panel rounded-[28px] p-4">
+              <p className="eyebrow mb-2 text-[0.64rem]">Import Mode</p>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <button
+                  type="button"
+                  className={libraryImportMode === "merge" ? "primary-button w-full" : "ghost-button w-full"}
+                  onClick={() => setLibraryImportMode("merge")}
+                >
+                  合并导入
+                </button>
+                <button
+                  type="button"
+                  className={libraryImportMode === "overwrite" ? "primary-button w-full" : "ghost-button w-full"}
+                  onClick={() => setLibraryImportMode("overwrite")}
+                >
+                  覆盖导入
+                </button>
+              </div>
+              <p className="mt-3 text-sm leading-7 text-white/62">
+                {libraryImportMode === "overwrite"
+                  ? "覆盖导入会覆盖当前用户已存在的个人条目内容，包括个人状态、备注、评分和私有标签。"
+                  : "合并导入会保留当前用户已存在的个人条目，只补入缺失的资源和个人条目。"}
+              </p>
             </div>
             <input
               aria-label="ZIP 导入包"
@@ -405,8 +455,13 @@ export function ImportWorkspace({ promptTemplate }: { promptTemplate: string }) 
             <button type="button" className="ghost-button w-full" disabled={isPending} onClick={handleValidate}>
               {isPending ? "正在校验..." : "先校验并预览"}
             </button>
-            <button type="button" className="primary-button w-full" disabled={isPending} onClick={handleCommit}>
-              {isPending ? "正在入库..." : "确认入库"}
+            <button
+              type="button"
+              className="primary-button w-full"
+              disabled={isPending || commitBlockedByDuplicate}
+              onClick={handleCommit}
+            >
+              {isPending ? "正在入库..." : commitBlockedByDuplicate ? "发现重复，暂不入库" : "确认入库"}
             </button>
           </div>
         </div>
@@ -416,16 +471,34 @@ export function ImportWorkspace({ promptTemplate }: { promptTemplate: string }) 
             <p>规范化名称：{preview.normalized_name}</p>
             <p>规范化地址：{preview.normalized_source_url}</p>
             <p>重复检测：{preview.duplicate_detected ? "已发现重复项" : "未发现重复项"}</p>
+            {preview.duplicate_detected && preview.duplicate_resource_id ? (
+              <div className="mt-4 rounded-[22px] border border-white/10 bg-white/[0.03] p-4">
+                <p className="eyebrow mb-2 text-[0.62rem]">Duplicate Match</p>
+                <p className="text-sm leading-7 text-white/72">
+                  当前导入内容会命中已有资源，系统已阻止直接入库，避免生成重复条目。
+                </p>
+                <p className="mt-2 text-sm text-white/58">已有资源 ID：{preview.duplicate_resource_id}</p>
+                <div className="mt-4 flex flex-wrap gap-3">
+                  <Link href={`/resources/${preview.duplicate_resource_id}`} className="ghost-button min-h-0 px-4 py-2 text-sm">
+                    查看已有资源
+                  </Link>
+                  <Link href="/resources" className="ghost-button min-h-0 px-4 py-2 text-sm">
+                    返回资源库继续检索
+                  </Link>
+                </div>
+              </div>
+            ) : null}
           </div>
         ) : null}
 
-        {libraryPreview ? (
+            {libraryPreview ? (
           <div className="status-note mt-6 text-sm leading-7">
             <p>资源数：{libraryPreview.resource_count}</p>
             <p>新资源：{libraryPreview.new_resource_count}</p>
             <p>复用已有资源：{libraryPreview.reused_resource_count}</p>
             <p>新建个人条目：{libraryPreview.new_personal_entry_count}</p>
             <p>已存在个人条目：{libraryPreview.existing_personal_entry_count}</p>
+            <p>将覆盖的个人条目：{libraryPreview.overwritten_personal_entry_count}</p>
           </div>
         ) : null}
 
@@ -435,6 +508,7 @@ export function ImportWorkspace({ promptTemplate }: { promptTemplate: string }) 
             <p>复用资源：{libraryResult.reused_resource_count}</p>
             <p>新建个人条目：{libraryResult.created_personal_entry_count}</p>
             <p>已存在个人条目：{libraryResult.existing_personal_entry_count}</p>
+            <p>已覆盖个人条目：{libraryResult.overwritten_personal_entry_count}</p>
           </div>
         ) : null}
 

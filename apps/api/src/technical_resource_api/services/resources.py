@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session, selectinload
 from technical_resource_api.models import (
     Resource,
     ResourcePublicState,
+    ResourcePublicStateLog,
     ResourceTagAssignment,
     Tag,
     User,
@@ -17,6 +18,8 @@ from technical_resource_api.models import (
 from technical_resource_api.models.enums import (
     PersonalResourceSourceKind,
     PersonalResourceStatus,
+    PublicReviewStatus,
+    ReviewAction,
     ResourceType,
     SourceType,
     TagFacet,
@@ -24,10 +27,12 @@ from technical_resource_api.models.enums import (
 from technical_resource_api.schemas.resources import (
     PersonalResourceEntryUpdateRequest,
     ResourceCreateRequest,
+    ResourcePublicStateUpdateRequest,
     ResourceSortOption,
     ResourceUpdateRequest,
 )
 from technical_resource_api.search import build_search_document
+from technical_resource_api.services.review import create_review_action_log
 from technical_resource_api.services.tags import resolve_or_create_tag, slugify_tag
 
 
@@ -38,6 +43,8 @@ class ResourceListFilters:
     source_types: list[SourceType] = field(default_factory=list)
     facet_tags: dict[TagFacet, list[str]] = field(default_factory=dict)
     sort: ResourceSortOption = ResourceSortOption.RECENT_CREATED
+    public_only: bool = True
+    featured_only: bool = False
 
 
 @dataclass(slots=True)
@@ -85,6 +92,19 @@ def build_user_entry_load_options() -> tuple:
         .selectinload(Resource.public_tags)
         .selectinload(ResourceTagAssignment.tag),
     )
+
+
+def serialize_public_state(resource: Resource) -> dict[str, bool | int | str]:
+    state = resource.public_state
+    return {
+        "review_status": state.review_status.value if state is not None else PublicReviewStatus.DRAFT.value,
+        "is_public": state.is_public if state is not None else False,
+        "is_featured": state.is_featured if state is not None else False,
+        "is_archived": state.is_archived if state is not None else False,
+        "display_order": state.display_order if state is not None else 0,
+        "admin_notes": state.admin_notes if state is not None else "",
+        "version_status": state.version_status.value if state is not None else "current",
+    }
 
 
 def apply_search_filter(
@@ -138,6 +158,12 @@ def apply_sorting(*, statement: Select, sort: ResourceSortOption) -> Select:
             .order_by(func.coalesce(func.avg(UserResourceEntry.rating), 0).desc(), Resource.created_at.desc())
         )
     return statement.order_by(Resource.created_at.desc())
+
+
+def apply_public_resource_sorting(*, statement: Select, filters: ResourceListFilters) -> Select:
+    if filters.featured_only:
+        return statement.order_by(ResourcePublicState.display_order.asc(), Resource.updated_at.desc())
+    return apply_sorting(statement=statement, sort=filters.sort)
 
 
 def apply_user_resource_search_filter(
@@ -198,9 +224,15 @@ def apply_user_resource_sorting(*, statement: Select, sort: ResourceSortOption) 
 
 def list_resources(*, session: Session, filters: ResourceListFilters | None = None) -> list[Resource]:
     filters = filters or ResourceListFilters()
-    statement: Select[tuple[Resource]] = (
-        select(Resource).options(*build_resource_load_options()).where(Resource.deleted_at.is_(None))
-    )
+    statement: Select[tuple[Resource]] = select(Resource).options(*build_resource_load_options()).where(Resource.deleted_at.is_(None))
+
+    if filters.public_only:
+        statement = statement.join(Resource.public_state).where(
+            ResourcePublicState.is_public.is_(True),
+            ResourcePublicState.is_archived.is_(False),
+        )
+        if filters.featured_only:
+            statement = statement.where(ResourcePublicState.is_featured.is_(True))
 
     if filters.resource_types:
         statement = statement.where(Resource.resource_type.in_(filters.resource_types))
@@ -210,7 +242,7 @@ def list_resources(*, session: Session, filters: ResourceListFilters | None = No
         statement = apply_search_filter(statement=statement, session=session, query=filters.query)
 
     statement = apply_tag_filters(statement=statement, filters=filters)
-    statement = apply_sorting(statement=statement, sort=filters.sort)
+    statement = apply_public_resource_sorting(statement=statement, filters=filters)
     return list(session.execute(statement).scalars().unique())
 
 
@@ -396,6 +428,128 @@ def save_resource_to_personal_library(
     session.commit()
     session.refresh(entry)
     return entry
+
+
+def create_owned_resource_entry(
+    *,
+    session: Session,
+    user: User,
+    resource: Resource,
+) -> UserResourceEntry:
+    statement: Select[tuple[UserResourceEntry]] = select(UserResourceEntry).where(
+        UserResourceEntry.user_id == user.id,
+        UserResourceEntry.resource_id == resource.id,
+    )
+    entry = session.scalar(statement)
+    if entry is not None:
+        return entry
+
+    entry = UserResourceEntry(
+        user_id=user.id,
+        resource_id=resource.id,
+        source_kind=PersonalResourceSourceKind.OWNED,
+        private_tags=[],
+    )
+    session.add(entry)
+    session.commit()
+    session.refresh(entry)
+    return entry
+
+
+def apply_admin_import_state(*, session: Session, resource: Resource) -> Resource:
+    if resource.public_state is None:
+        resource.public_state = ResourcePublicState()
+    resource.public_state.review_status = PublicReviewStatus.APPROVED
+    resource.public_state.is_public = True
+    resource.public_state.is_archived = False
+    session.commit()
+    session.refresh(resource)
+    return get_resource_by_id(session=session, resource_id=resource.id) or resource
+
+
+def update_resource_public_state(
+    *,
+    session: Session,
+    resource: Resource,
+    actor: User,
+    payload: ResourcePublicStateUpdateRequest,
+) -> Resource:
+    before_state = serialize_public_state(resource)
+
+    if resource.public_state is None:
+        resource.public_state = ResourcePublicState()
+
+    data = payload.model_dump(exclude_unset=True)
+    if "is_public" in data and data["is_public"] is not None:
+        resource.public_state.is_public = data["is_public"]
+    if "is_featured" in data and data["is_featured"] is not None:
+        resource.public_state.is_featured = data["is_featured"]
+    if "is_archived" in data and data["is_archived"] is not None:
+        resource.public_state.is_archived = data["is_archived"]
+    if "display_order" in data and data["display_order"] is not None:
+        resource.public_state.display_order = data["display_order"]
+    if "admin_notes" in data and data["admin_notes"] is not None:
+        resource.public_state.admin_notes = data["admin_notes"].strip()
+    if "version_status" in data and data["version_status"] is not None:
+        resource.public_state.version_status = data["version_status"]
+
+    after_state = serialize_public_state(resource)
+    notes = data.get("admin_notes")
+    session.add(
+        ResourcePublicStateLog(
+            resource=resource,
+            actor=actor,
+            before_state=before_state,
+            after_state=after_state,
+            notes=notes.strip() if isinstance(notes, str) else "",
+        )
+    )
+    session.commit()
+    session.refresh(resource)
+    return get_resource_by_id(session=session, resource_id=resource.id) or resource
+
+
+def list_resource_public_state_logs(*, session: Session, resource: Resource) -> list[ResourcePublicStateLog]:
+    statement: Select[tuple[ResourcePublicStateLog]] = (
+        select(ResourcePublicStateLog)
+        .options(selectinload(ResourcePublicStateLog.actor))
+        .where(ResourcePublicStateLog.resource_id == resource.id)
+        .order_by(ResourcePublicStateLog.created_at.desc())
+    )
+    return list(session.execute(statement).scalars().unique())
+
+
+def submit_owned_resource_for_review(
+    *,
+    session: Session,
+    user: User,
+    resource: Resource,
+) -> Resource:
+    entry = get_user_resource_entry(session=session, user=user, resource_id=resource.id)
+    if entry is None or entry.source_kind != PersonalResourceSourceKind.OWNED:
+        raise ValueError("Only owned personal resources can be submitted for public review")
+
+    if resource.public_state is None:
+        resource.public_state = ResourcePublicState()
+
+    if resource.public_state.review_status == PublicReviewStatus.PENDING:
+        raise ValueError("This resource is already pending review")
+
+    if resource.public_state.review_status == PublicReviewStatus.APPROVED and resource.public_state.is_public:
+        raise ValueError("This resource has already been published")
+
+    resource.public_state.review_status = PublicReviewStatus.PENDING
+    resource.public_state.is_public = False
+    create_review_action_log(
+        session=session,
+        resource=resource,
+        actor=user,
+        action=ReviewAction.SUBMITTED,
+        notes=entry.personal_note,
+    )
+    session.commit()
+    session.refresh(resource)
+    return get_resource_by_id(session=session, resource_id=resource.id) or resource
 
 
 def get_user_resource_entry(*, session: Session, user: User, resource_id: UUID) -> UserResourceEntry | None:

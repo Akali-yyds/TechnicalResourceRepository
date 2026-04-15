@@ -16,6 +16,7 @@ from technical_resource_api.models.base import (
 from technical_resource_api.models.enums import (
     PersonalResourceSourceKind,
     PersonalResourceStatus,
+    ReviewAction,
     PublicReviewStatus,
     PublicVersionStatus,
     ResourceType,
@@ -63,6 +64,16 @@ class Resource(UUIDPrimaryKeyMixin, TimestampMixin, SearchDocumentMixin, Base):
         back_populates="resource",
         cascade="all, delete-orphan",
     )
+    review_logs = relationship(
+        "ReviewActionLog",
+        back_populates="resource",
+        cascade="all, delete-orphan",
+    )
+    public_state_logs = relationship(
+        "ResourcePublicStateLog",
+        back_populates="resource",
+        cascade="all, delete-orphan",
+    )
 
 
 class ResourcePublicState(UUIDPrimaryKeyMixin, TimestampMixin, Base):
@@ -88,6 +99,19 @@ class ResourcePublicState(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     )
 
     resource = relationship("Resource", back_populates="public_state")
+
+
+class ResourcePublicStateLog(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    __tablename__ = "resource_public_state_logs"
+
+    resource_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("resources.id"), nullable=False, index=True)
+    actor_user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), nullable=False, index=True)
+    before_state: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+    after_state: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+    notes: Mapped[str] = mapped_column(Text, default="", nullable=False)
+
+    resource = relationship("Resource", back_populates="public_state_logs")
+    actor = relationship("User", back_populates="public_state_logs")
 
 
 class Tag(UUIDPrimaryKeyMixin, TimestampMixin, Base):
@@ -145,3 +169,15 @@ class UserResourceEntry(UUIDPrimaryKeyMixin, TimestampMixin, Base):
 
     user = relationship("User", back_populates="resource_entries")
     resource = relationship("Resource", back_populates="user_entries")
+
+
+class ReviewActionLog(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    __tablename__ = "review_action_logs"
+
+    resource_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("resources.id"), nullable=False, index=True)
+    actor_user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), nullable=False, index=True)
+    action: Mapped[ReviewAction] = mapped_column(enum_column(ReviewAction), nullable=False, index=True)
+    notes: Mapped[str] = mapped_column(Text, default="", nullable=False)
+
+    resource = relationship("Resource", back_populates="review_logs")
+    actor = relationship("User", back_populates="review_logs")
