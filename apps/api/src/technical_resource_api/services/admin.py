@@ -10,7 +10,7 @@ from technical_resource_api.models import AdminInvite, User
 from technical_resource_api.models.enums import UserRole
 from technical_resource_api.schemas.admin import AdminInviteCreateRequest
 from technical_resource_api.schemas.auth import RegisterRequest
-from technical_resource_api.services.auth import get_user_by_email, register_user
+from technical_resource_api.services.auth import get_user_by_email, normalize_immutable_handle, register_user
 
 
 def list_users(*, session: Session) -> list[User]:
@@ -80,6 +80,8 @@ def register_admin_with_invite(*, session: Session, invite: AdminInvite, payload
     if existing_user is not None:
         if existing_user.role == UserRole.ADMIN:
             raise ValueError("This account is already an administrator")
+        if existing_user.immutable_handle != normalize_immutable_handle(payload.immutable_handle):
+            raise ValueError("Unique handle does not match the existing account")
         existing_user.display_name = payload.display_name.strip()
         existing_user.password_hash = hash_password(payload.password)
         existing_user.role = UserRole.ADMIN

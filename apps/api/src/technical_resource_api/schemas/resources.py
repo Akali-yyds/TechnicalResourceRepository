@@ -24,6 +24,7 @@ class ResourceCreateRequest(BaseModel):
     source_type: SourceType
     source_url: str = Field(min_length=1, max_length=1024)
     official_site_url: str | None = Field(default=None, max_length=1024)
+    cover_image_url: str | None = Field(default=None, max_length=2048)
     summary: str = ""
     technical_overview: str = ""
     use_cases: str = ""
@@ -41,6 +42,7 @@ class ResourceUpdateRequest(BaseModel):
     source_type: SourceType | None = None
     source_url: str | None = Field(default=None, min_length=1, max_length=1024)
     official_site_url: str | None = Field(default=None, max_length=1024)
+    cover_image_url: str | None = Field(default=None, max_length=2048)
     summary: str | None = None
     technical_overview: str | None = None
     use_cases: str | None = None
@@ -86,7 +88,9 @@ class ResourceSummary(ResourceBaseModel):
     resource_type: str
     source_type: str
     source_url: str
+    cover_image_url: str | None = None
     summary: str
+    uploader_handle: str | None = None
     created_at: datetime
     public_state: ResourcePublicStateSummary | None = None
     public_tags: list[ResourceTagAssignmentResponse] = Field(default_factory=list)

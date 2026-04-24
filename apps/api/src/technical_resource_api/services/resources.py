@@ -1,5 +1,6 @@
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+import re
 from urllib.parse import urlsplit, urlunsplit
 from uuid import UUID
 
@@ -80,6 +81,7 @@ def normalize_source_url(raw_value: str) -> str:
 
 def build_resource_load_options() -> tuple:
     return (
+        selectinload(Resource.uploader),
         selectinload(Resource.public_state),
         selectinload(Resource.public_tags).selectinload(ResourceTagAssignment.tag),
     )
@@ -87,6 +89,7 @@ def build_resource_load_options() -> tuple:
 
 def build_user_entry_load_options() -> tuple:
     return (
+        selectinload(UserResourceEntry.resource).selectinload(Resource.uploader),
         selectinload(UserResourceEntry.resource).selectinload(Resource.public_state),
         selectinload(UserResourceEntry.resource)
         .selectinload(Resource.public_tags)
@@ -164,6 +167,54 @@ def apply_public_resource_sorting(*, statement: Select, filters: ResourceListFil
     if filters.featured_only:
         return statement.order_by(ResourcePublicState.display_order.asc(), Resource.updated_at.desc())
     return apply_sorting(statement=statement, sort=filters.sort)
+
+
+def collect_public_tag_slugs(resource: Resource) -> set[str]:
+    return {
+        assignment.tag.slug
+        for assignment in resource.public_tags
+        if assignment.tag is not None and assignment.tag.is_active and assignment.tag.slug
+    }
+
+
+def extract_similarity_keywords(resource: Resource) -> set[str]:
+    raw_parts = [
+        resource.normalized_name,
+        *resource.aliases,
+        resource.summary,
+        resource.technical_overview,
+        resource.use_cases,
+    ]
+    keywords: set[str] = set()
+    for part in raw_parts:
+        for token in re.findall(r"[a-z0-9][a-z0-9.+#-]{2,}", part.lower()):
+            keywords.add(token)
+    return keywords
+
+
+def compute_similarity_score(*, base: Resource, candidate: Resource) -> float:
+    score = 0.0
+
+    base_tags = collect_public_tag_slugs(base)
+    candidate_tags = collect_public_tag_slugs(candidate)
+    shared_tags = base_tags & candidate_tags
+    score += len(shared_tags) * 3.0
+
+    if base.source_type == candidate.source_type:
+        score += 1.5
+
+    platform_overlap = set(base.platform_support) & set(candidate.platform_support)
+    score += min(len(platform_overlap), 3) * 0.75
+
+    base_keywords = extract_similarity_keywords(base)
+    candidate_keywords = extract_similarity_keywords(candidate)
+    keyword_overlap = base_keywords & candidate_keywords
+    score += min(len(keyword_overlap), 4) * 0.5
+
+    if candidate.public_state is not None and candidate.public_state.is_featured:
+        score += 0.35
+
+    return score
 
 
 def apply_user_resource_search_filter(
@@ -246,6 +297,40 @@ def list_resources(*, session: Session, filters: ResourceListFilters | None = No
     return list(session.execute(statement).scalars().unique())
 
 
+def list_similar_resources(
+    *,
+    session: Session,
+    resource: Resource,
+    limit: int = 6,
+) -> list[Resource]:
+    candidate_filters = ResourceListFilters(
+        resource_types=[resource.resource_type],
+        public_only=True,
+        sort=ResourceSortOption.RECENT_UPDATED,
+    )
+    candidates = list_resources(session=session, filters=candidate_filters)
+    scored_candidates: list[tuple[float, Resource]] = []
+
+    for candidate in candidates:
+        if candidate.id == resource.id:
+            continue
+
+        score = compute_similarity_score(base=resource, candidate=candidate)
+        if score <= 0:
+            continue
+        scored_candidates.append((score, candidate))
+
+    scored_candidates.sort(
+        key=lambda item: (
+            -item[0],
+            item[1].public_state.display_order if item[1].public_state is not None else 10_000,
+            -item[1].updated_at.timestamp(),
+            -item[1].created_at.timestamp(),
+        )
+    )
+    return [candidate for _, candidate in scored_candidates[:limit]]
+
+
 def get_resource_by_id(*, session: Session, resource_id: UUID) -> Resource | None:
     statement: Select[tuple[Resource]] = (
         select(Resource)
@@ -301,7 +386,7 @@ def rebuild_resource_search_document(*, resource: Resource) -> None:
     )
 
 
-def create_resource(*, session: Session, payload: ResourceCreateRequest) -> Resource:
+def create_resource(*, session: Session, payload: ResourceCreateRequest, uploader: User | None = None) -> Resource:
     normalized_locator = normalize_source_url(payload.source_url)
     duplicate = get_duplicate_resource(
         session=session,
@@ -319,7 +404,9 @@ def create_resource(*, session: Session, payload: ResourceCreateRequest) -> Reso
         source_type=payload.source_type,
         source_url=payload.source_url.strip(),
         normalized_source_url=normalized_locator,
+        uploader=uploader,
         official_site_url=payload.official_site_url.strip() if payload.official_site_url else None,
+        cover_image_url=payload.cover_image_url.strip() if payload.cover_image_url else None,
         summary=payload.summary.strip(),
         technical_overview=payload.technical_overview.strip(),
         use_cases=payload.use_cases.strip(),
@@ -358,6 +445,8 @@ def update_resource(*, session: Session, resource: Resource, payload: ResourceUp
         resource.normalized_source_url = normalize_source_url(data["source_url"])
     if "official_site_url" in data:
         resource.official_site_url = data["official_site_url"].strip() if data["official_site_url"] else None
+    if "cover_image_url" in data:
+        resource.cover_image_url = data["cover_image_url"].strip() if data["cover_image_url"] else None
     if "summary" in data:
         resource.summary = data["summary"].strip()
     if "technical_overview" in data:
@@ -410,6 +499,9 @@ def save_resource_to_personal_library(
     user: User,
     resource: Resource,
 ) -> UserResourceEntry:
+    if resource.public_state is None or not resource.public_state.is_public:
+        raise ValueError("Only public resources can be added to a personal library")
+
     statement: Select[tuple[UserResourceEntry]] = select(UserResourceEntry).where(
         UserResourceEntry.user_id == user.id,
         UserResourceEntry.resource_id == resource.id,
@@ -465,6 +557,32 @@ def apply_admin_import_state(*, session: Session, resource: Resource) -> Resourc
     session.commit()
     session.refresh(resource)
     return get_resource_by_id(session=session, resource_id=resource.id) or resource
+
+
+def can_user_view_resource(*, session: Session, resource: Resource, user: User | None) -> bool:
+    if resource.public_state is not None and resource.public_state.is_public and not resource.public_state.is_archived:
+        return True
+    if user is None:
+        return False
+    role_value = user.role.value if hasattr(user.role, "value") else str(user.role)
+    if role_value == "admin":
+        return True
+    if resource.uploader_user_id == user.id:
+        return True
+
+    entry = get_user_resource_entry(session=session, user=user, resource_id=resource.id)
+    return entry is not None and entry.source_kind == PersonalResourceSourceKind.OWNED
+
+
+def can_user_manage_resource(*, session: Session, resource: Resource, user: User) -> bool:
+    role_value = user.role.value if hasattr(user.role, "value") else str(user.role)
+    if role_value == "admin":
+        return True
+    if resource.uploader_user_id == user.id:
+        return True
+
+    entry = get_user_resource_entry(session=session, user=user, resource_id=resource.id)
+    return entry is not None and entry.source_kind == PersonalResourceSourceKind.OWNED
 
 
 def update_resource_public_state(

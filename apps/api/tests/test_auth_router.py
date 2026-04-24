@@ -15,7 +15,9 @@ def make_user_stub() -> SimpleNamespace:
     return SimpleNamespace(
         id=uuid4(),
         email="user@example.com",
+        immutable_handle="demo-user",
         display_name="Demo User",
+        avatar_url=None,
         role="member",
         created_at=now,
         updated_at=now,
@@ -92,6 +94,7 @@ def test_admin_register_with_invite_sets_admin_role(monkeypatch) -> None:
         json={
             "invite_token": "valid-invite-token",
             "email": "admin@example.com",
+            "immutable_handle": "admin-user",
             "display_name": "Admin User",
             "password": "very-secure-password",
         },

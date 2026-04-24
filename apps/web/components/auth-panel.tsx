@@ -10,11 +10,11 @@ type Mode = "login" | "register";
 type ValidationDetail = {
   loc?: Array<string | number>;
   msg?: string;
-  type?: string;
 };
 
 const initialRegister = {
   email: "",
+  immutable_handle: "",
   display_name: "",
   password: "",
 };
@@ -37,7 +37,11 @@ function formatValidationDetails(details: unknown): string | null {
   const field = String(firstDetail.loc?.[firstDetail.loc.length - 1] ?? "");
 
   if (field === "display_name") {
-    return "显示名称不能为空。";
+    return "昵称不能为空。";
+  }
+
+  if (field === "immutable_handle") {
+    return "唯一名称至少需要 3 个字符。";
   }
 
   if (field === "email") {
@@ -134,6 +138,7 @@ export function AuthPanel() {
   const handleRegister = () => {
     const payload = {
       email: registerForm.email.trim(),
+      immutable_handle: registerForm.immutable_handle.trim(),
       display_name: registerForm.display_name.trim(),
       password: registerForm.password,
     };
@@ -141,13 +146,18 @@ export function AuthPanel() {
     setError("");
     setMessage("");
 
-    if (!payload.email || !payload.display_name || !payload.password) {
-      setError("请完整填写邮箱、显示名称和密码。");
+    if (!payload.email || !payload.immutable_handle || !payload.display_name || !payload.password) {
+      setError("请完整填写邮箱、唯一名称、昵称和密码。");
       return;
     }
 
     if (!isEmailLike(payload.email)) {
       setError("请输入有效的邮箱地址。");
+      return;
+    }
+
+    if (payload.immutable_handle.length < 3) {
+      setError("唯一名称至少需要 3 个字符。");
       return;
     }
 
@@ -161,7 +171,7 @@ export function AuthPanel() {
         const session = await register(payload);
         setCurrentUser(session.user);
         setRegisterForm(initialRegister);
-        setMessage("注册成功，已经自动为你登录。");
+        setMessage("注册成功，已自动为你登录。");
       } catch (caughtError) {
         setError(formatAuthError(caughtError, "注册失败，请稍后再试。"));
       }
@@ -191,21 +201,8 @@ export function AuthPanel() {
           建立你的登录会话，把个人资源层真正接起来。
         </h1>
         <p className="mt-5 max-w-2xl text-sm leading-8 text-white/68">
-          当前认证链路已经对接真实 FastAPI 接口，浏览器侧使用 JWT、HttpOnly Cookie、SameSite 和
-          CSRF 的组合方案。
+          当前认证链路已经对接真实 FastAPI 接口，浏览器侧使用 JWT、HttpOnly Cookie、SameSite 和 CSRF 的组合方案。
         </p>
-
-        <div className="mt-8 grid gap-4 md:grid-cols-3">
-          {[
-            "登录与注册直接命中真实后端接口。",
-            "Cookie 会话由浏览器自动维护。",
-            "个人库、编辑和导出恢复都能复用同一套会话。",
-          ].map((item) => (
-            <div key={item} className="glass-panel p-4 text-sm leading-7 text-white/72">
-              {item}
-            </div>
-          ))}
-        </div>
       </section>
 
       <section className="animated-entry surface-panel p-6" data-delay="2">
@@ -215,10 +212,11 @@ export function AuthPanel() {
               <p className="eyebrow mb-2 text-[0.68rem]">Current Session</p>
               <h2 className="text-3xl font-semibold text-white">{currentUser.display_name}</h2>
               <p className="mt-2 text-sm text-white/65">{currentUser.email}</p>
+              <p className="mt-2 text-sm text-white/52">唯一名称：{currentUser.immutable_handle}</p>
             </div>
 
             <div className="glass-panel rounded-[24px] p-4 text-sm leading-7 text-white/84">
-              当前已经登录。现在可以继续去个人库、资源详情页或导入页完成整条写操作链路验证。
+              当前已经登录。现在可以继续去个人库、资源详情页或导入页完成整条链路验证。
             </div>
 
             <button type="button" className="ghost-button w-full" disabled={isPending} onClick={handleLogout}>
@@ -281,9 +279,18 @@ export function AuthPanel() {
                   }
                 />
                 <input
+                  aria-label="唯一名称"
+                  className="form-input"
+                  placeholder="唯一名称（不可修改）"
+                  value={registerForm.immutable_handle}
+                  onChange={(event) =>
+                    setRegisterForm((current) => ({ ...current, immutable_handle: event.target.value }))
+                  }
+                />
+                <input
                   aria-label="显示名称"
                   className="form-input"
-                  placeholder="显示名称"
+                  placeholder="昵称"
                   value={registerForm.display_name}
                   onChange={(event) =>
                     setRegisterForm((current) => ({ ...current, display_name: event.target.value }))

@@ -385,7 +385,7 @@ def import_export_bundle(
         )
         resource = duplicate
         if resource is None:
-            resource = create_resource(session=session, payload=contract_to_create_request(contract))
+            resource = create_resource(session=session, payload=contract_to_create_request(contract), uploader=user)
             resource = apply_contract_state_to_resource(session=session, resource=resource, contract=contract)
             imported_resource_count += 1
         else:

@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import {
   ApiRequestError,
   commitImport,
   commitLibraryImport,
+  getCurrentUser,
   previewLibraryImport,
   validateImport,
 } from "@/lib/api";
@@ -14,8 +15,9 @@ import type {
   LibraryImportPreviewResponse,
   ResourceImportContract,
   SourceType,
+  UserResponse,
 } from "@/lib/contracts";
-import { trimLines } from "@/lib/utils";
+import { readCookie, trimLines } from "@/lib/utils";
 
 type Tab = "resource" | "library";
 
@@ -84,11 +86,13 @@ export function ImportWorkspace({
   const [libraryImportMode, setLibraryImportMode] = useState<"merge" | "overwrite">("merge");
   const [libraryPreview, setLibraryPreview] = useState<LibraryImportPreviewResponse | null>(null);
   const [libraryResult, setLibraryResult] = useState<LibraryImportCommitResponse | null>(null);
+  const [currentUser, setCurrentUser] = useState<UserResponse | null>(null);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [createdResourceId, setCreatedResourceId] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
   const commitBlockedByDuplicate = Boolean(preview?.duplicate_detected);
+  const hasAuthSession = Boolean(readCookie("trr_csrf_token")) && Boolean(currentUser);
 
   const generationReady = useMemo(() => {
     return Boolean(seed.name.trim() && seed.source_type && seed.source_url.trim());
@@ -97,6 +101,34 @@ export function ImportWorkspace({
   const parseJsonPayload = (): ResourceImportContract => {
     return JSON.parse(trimLines(jsonText)) as ResourceImportContract;
   };
+
+  useEffect(() => {
+    let ignore = false;
+
+    if (!readCookie("trr_csrf_token")) {
+      setCurrentUser(null);
+      return () => {
+        ignore = true;
+      };
+    }
+
+    startTransition(async () => {
+      try {
+        const meResponse = await getCurrentUser();
+        if (!ignore) {
+          setCurrentUser(meResponse.data ?? null);
+        }
+      } catch {
+        if (!ignore) {
+          setCurrentUser(null);
+        }
+      }
+    });
+
+    return () => {
+      ignore = true;
+    };
+  }, []);
 
   const resetMessages = () => {
     setError("");
@@ -159,6 +191,11 @@ export function ImportWorkspace({
     resetMessages();
     setLibraryResult(null);
 
+    if (!hasAuthSession) {
+      setError("确认入库需要先登录。请先完成登录，再提交 JSON 导入。");
+      return;
+    }
+
     startTransition(async () => {
       try {
         const resource = await commitImport(parseJsonPayload());
@@ -174,6 +211,11 @@ export function ImportWorkspace({
     resetMessages();
     setPreview(null);
     setLibraryResult(null);
+
+    if (!hasAuthSession) {
+      setError("恢复个人库 ZIP 需要先登录。请先完成登录，再执行预览或导入。");
+      return;
+    }
 
     if (!libraryFile) {
       setError("请先选择一个 ZIP 导入包。");
@@ -199,6 +241,11 @@ export function ImportWorkspace({
   const handleCommitLibraryImport = () => {
     resetMessages();
     setPreview(null);
+
+    if (!hasAuthSession) {
+      setError("恢复个人库 ZIP 需要先登录。请先完成登录，再执行导入。");
+      return;
+    }
 
     if (!libraryFile) {
       setError("请先选择一个 ZIP 导入包。");
@@ -232,7 +279,7 @@ export function ImportWorkspace({
 
         {entryMode === "admin-public" ? (
           <div className="mt-6 rounded-[24px] border border-white/10 bg-white/[0.04] p-4 text-sm leading-7 text-white/72">
-            你是从管理员公共库入口进入的。当前账号如果拥有管理员权限，导入成功后的资源会直接进入公共资源库；普通用户仍然会落到个人库。
+            你是从管理员入口进入的，但当前阶段所有导入都会先进入个人库，再由管理员在审核流中决定是否发布到公共资源库。
           </div>
         ) : null}
 
@@ -442,6 +489,17 @@ export function ImportWorkspace({
           平台会先执行 schema 校验、标签归一化、元数据补全准备和重复检测。确认无误后，再正式写入资源库。
         </p>
 
+        {!hasAuthSession ? (
+          <div className="mt-4 rounded-[22px] border border-white/10 bg-white/[0.04] p-4 text-sm leading-7 text-white/72">
+            当前可以先做 JSON 校验与预览，但正式入库需要登录后的浏览器会话。
+            <span className="ml-2 inline-flex">
+              <Link href="/auth" className="ghost-button min-h-0 px-4 py-2 text-sm">
+                前往登录
+              </Link>
+            </span>
+          </div>
+        ) : null}
+
         <div className="mt-5 space-y-4">
           <textarea
             aria-label="JSON 导入内容"
@@ -458,7 +516,7 @@ export function ImportWorkspace({
             <button
               type="button"
               className="primary-button w-full"
-              disabled={isPending || commitBlockedByDuplicate}
+              disabled={isPending || commitBlockedByDuplicate || !hasAuthSession}
               onClick={handleCommit}
             >
               {isPending ? "正在入库..." : commitBlockedByDuplicate ? "发现重复，暂不入库" : "确认入库"}

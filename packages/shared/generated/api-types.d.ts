@@ -141,6 +141,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auth/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Profile Endpoint */
+        patch: operations["update_profile_endpoint_api_auth_profile_patch"];
+        trace?: never;
+    };
     "/api/imports/quick": {
         parameters: {
             query?: never;
@@ -360,6 +377,40 @@ export interface paths {
         post?: never;
         /** Delete Resource Endpoint */
         delete: operations["delete_resource_endpoint_api_resources__resource_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/resources/{resource_id}/similar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Similar Resources Endpoint */
+        get: operations["list_similar_resources_endpoint_api_resources__resource_id__similar_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/resources/{resource_id}/cover-image": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Upload Resource Cover Image Endpoint */
+        post: operations["upload_resource_cover_image_endpoint_api_resources__resource_id__cover_image_post"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -613,6 +664,8 @@ export interface components {
              * Format: email
              */
             email: string;
+            /** Immutable Handle */
+            immutable_handle: string;
             /** Display Name */
             display_name: string;
             /** Password */
@@ -630,8 +683,12 @@ export interface components {
              * Format: email
              */
             email: string;
+            /** Immutable Handle */
+            immutable_handle: string;
             /** Display Name */
             display_name: string;
+            /** Avatar Url */
+            avatar_url?: string | null;
             role: components["schemas"]["UserRole"];
             /**
              * Created At
@@ -788,6 +845,11 @@ export interface components {
             /** Csrf Token */
             csrf_token: string;
         };
+        /** Body_upload_resource_cover_image_endpoint_api_resources__resource_id__cover_image_post */
+        Body_upload_resource_cover_image_endpoint_api_resources__resource_id__cover_image_post: {
+            /** Cover Image */
+            cover_image: string;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -931,6 +993,8 @@ export interface components {
              * Format: email
              */
             email: string;
+            /** Immutable Handle */
+            immutable_handle: string;
             /** Display Name */
             display_name: string;
             /** Password */
@@ -956,6 +1020,8 @@ export interface components {
             source_url: string;
             /** Official Site Url */
             official_site_url?: string | null;
+            /** Cover Image Url */
+            cover_image_url?: string | null;
             /**
              * Summary
              * @default
@@ -1159,8 +1225,12 @@ export interface components {
             source_type: string;
             /** Source Url */
             source_url: string;
+            /** Cover Image Url */
+            cover_image_url?: string | null;
             /** Summary */
             summary: string;
+            /** Uploader Handle */
+            uploader_handle?: string | null;
             /**
              * Created At
              * Format: date-time
@@ -1225,8 +1295,12 @@ export interface components {
             source_type: string;
             /** Source Url */
             source_url: string;
+            /** Cover Image Url */
+            cover_image_url?: string | null;
             /** Summary */
             summary: string;
+            /** Uploader Handle */
+            uploader_handle?: string | null;
             /**
              * Created At
              * Format: date-time
@@ -1276,6 +1350,8 @@ export interface components {
             source_url?: string | null;
             /** Official Site Url */
             official_site_url?: string | null;
+            /** Cover Image Url */
+            cover_image_url?: string | null;
             /** Summary */
             summary?: string | null;
             /** Technical Overview */
@@ -1473,6 +1549,13 @@ export interface components {
             /** Is Active */
             is_active?: boolean | null;
         };
+        /** UserProfileUpdateRequest */
+        UserProfileUpdateRequest: {
+            /** Display Name */
+            display_name?: string | null;
+            /** Avatar Url */
+            avatar_url?: string | null;
+        };
         /** UserResourceSummary */
         UserResourceSummary: {
             /**
@@ -1506,8 +1589,12 @@ export interface components {
              * Format: email
              */
             email: string;
+            /** Immutable Handle */
+            immutable_handle: string;
             /** Display Name */
             display_name: string;
+            /** Avatar Url */
+            avatar_url?: string | null;
             role: components["schemas"]["UserRole"];
             /**
              * Created At
@@ -1807,6 +1894,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiResponse_UserResponse_"];
+                };
+            };
+        };
+    };
+    update_profile_endpoint_api_auth_profile_patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-CSRF-Token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserProfileUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_UserResponse_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -2180,7 +2302,9 @@ export interface operations {
     create_resource_endpoint_api_resources_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "X-CSRF-Token"?: string | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -2340,6 +2464,76 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_similar_resources_endpoint_api_resources__resource_id__similar_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                resource_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_list_ResourceSummary__"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upload_resource_cover_image_endpoint_api_resources__resource_id__cover_image_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-CSRF-Token"?: string | null;
+            };
+            path: {
+                resource_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_upload_resource_cover_image_endpoint_api_resources__resource_id__cover_image_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_ResourceResponse_"];
+                };
             };
             /** @description Validation Error */
             422: {

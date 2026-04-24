@@ -49,7 +49,9 @@ describe("AuthPanel", () => {
       user: {
         id: "user-1",
         email: "user@example.com",
+        immutable_handle: "demo-user",
         display_name: "Demo User",
+        avatar_url: null,
         role: "member",
         created_at: "2026-04-08T10:00:00Z",
         updated_at: "2026-04-08T10:00:00Z",
@@ -71,13 +73,15 @@ describe("AuthPanel", () => {
     });
   });
 
-  it("switches to register mode and submits registration", async () => {
+  it("switches to register mode and submits registration with immutable handle", async () => {
     vi.mocked(register).mockResolvedValue({
       csrf_token: "csrf-token",
       user: {
         id: "user-2",
         email: "new@example.com",
+        immutable_handle: "new-user",
         display_name: "New User",
+        avatar_url: null,
         role: "member",
         created_at: "2026-04-08T10:00:00Z",
         updated_at: "2026-04-08T10:00:00Z",
@@ -89,6 +93,7 @@ describe("AuthPanel", () => {
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: "注册" }));
     await user.type(screen.getByLabelText("注册邮箱"), "new@example.com");
+    await user.type(screen.getByLabelText("唯一名称"), "new-user");
     await user.type(screen.getByLabelText("显示名称"), "New User");
     await user.type(screen.getByLabelText("注册密码"), "secret-password");
     await user.click(screen.getByRole("button", { name: "注册并登录" }));
@@ -96,11 +101,12 @@ describe("AuthPanel", () => {
     await waitFor(() => {
       expect(register).toHaveBeenCalledWith({
         email: "new@example.com",
+        immutable_handle: "new-user",
         display_name: "New User",
         password: "secret-password",
       });
     });
-    expect(screen.getByText("注册成功，已经自动为你登录。")).toBeInTheDocument();
+    expect(screen.getByText("注册成功，已自动为你登录。")).toBeInTheDocument();
   });
 
   it("blocks invalid registration before sending the request", async () => {
@@ -109,11 +115,12 @@ describe("AuthPanel", () => {
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: "注册" }));
     await user.type(screen.getByLabelText("注册邮箱"), "new@example.com");
+    await user.type(screen.getByLabelText("唯一名称"), "ab");
     await user.type(screen.getByLabelText("显示名称"), "New User");
-    await user.type(screen.getByLabelText("注册密码"), "short");
+    await user.type(screen.getByLabelText("注册密码"), "secret-password");
     await user.click(screen.getByRole("button", { name: "注册并登录" }));
 
     expect(register).not.toHaveBeenCalled();
-    expect(screen.getByText("密码长度至少需要 8 位。")).toBeInTheDocument();
+    expect(screen.getByText("唯一名称至少需要 3 个字符。")).toBeInTheDocument();
   });
 });

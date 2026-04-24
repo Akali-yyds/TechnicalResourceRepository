@@ -19,6 +19,8 @@ def test_resources_routes_are_registered() -> None:
     assert "/api/resources" in routes
     assert "/api/resources/mine" in routes
     assert "/api/resources/{resource_id}" in routes
+    assert "/api/resources/{resource_id}/similar" in routes
+    assert "/api/resources/{resource_id}/cover-image" in routes
     assert "/api/resources/{resource_id}/save" in routes
     assert "/api/resources/{resource_id}/personal-entry" in routes
     assert "/api/resources/{resource_id}/archive" in routes
@@ -78,6 +80,59 @@ def test_list_resources_supports_search_filter_sort_query_params(monkeypatch) ->
     assert filters.featured_only is True
     assert filters.facet_tags["scenario"] == ["backend"]
     assert filters.facet_tags["technical"] == ["python"]
+
+
+def test_list_similar_resources_returns_resource_summaries(monkeypatch) -> None:
+    from technical_resource_api.api.routes import resources as resource_routes
+
+    resource_id = uuid4()
+    now = datetime.now()
+    resource_stub = SimpleNamespace(
+        id=resource_id,
+        name="RAGFlow",
+        normalized_name="ragflow",
+        resource_type="repository",
+        source_type="github",
+        source_url="https://github.com/infiniflow/ragflow",
+        normalized_source_url="https://github.com/infiniflow/ragflow",
+        summary="RAG workflow platform",
+        aliases=[],
+        official_site_url="https://ragflow.io",
+        technical_overview="",
+        use_cases="",
+        advantages="",
+        limitations="",
+        pricing_model=None,
+        platform_support=["web"],
+        metadata_snapshot={},
+        metadata_enriched=False,
+        search_document="ragflow",
+        public_tags=[],
+        public_state=SimpleNamespace(
+            review_status="approved",
+            is_public=True,
+            is_featured=False,
+            is_archived=False,
+            display_order=0,
+            admin_notes="",
+            version_status="current",
+        ),
+        uploader_handle="demo-user",
+        created_at=now,
+        updated_at=now,
+        deleted_at=None,
+    )
+    similar_stub = SimpleNamespace(**{**resource_stub.__dict__, "id": uuid4(), "name": "Dify"})
+
+    monkeypatch.setattr(resource_routes, "get_resource_by_id", lambda **_: resource_stub)
+    monkeypatch.setattr(resource_routes, "list_similar_resources", lambda **_: [similar_stub])
+
+    response = client.get(f"/api/resources/{resource_id}/similar", params={"limit": 4})
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["meta"]["total"] == 1
+    assert payload["data"][0]["name"] == "Dify"
 
 
 def test_list_my_resources_supports_search_filter_sort_query_params(monkeypatch) -> None:
@@ -143,15 +198,19 @@ def test_create_resource_returns_created_envelope(monkeypatch) -> None:
         search_document="FastAPI",
         public_tags=[],
         public_state=None,
+        uploader_handle="demo-user",
         created_at=now,
         updated_at=now,
         deleted_at=None,
     )
 
+    app.dependency_overrides[get_current_user_entity] = lambda: SimpleNamespace(id=uuid4(), role="member")
     monkeypatch.setattr(resource_routes, "create_resource", lambda **_: resource_stub)
 
     response = client.post(
         "/api/resources",
+        headers={"X-CSRF-Token": "csrf-token"},
+        cookies={"trr_csrf_token": "csrf-token"},
         json={
             "name": "FastAPI",
             "aliases": [],
@@ -172,6 +231,7 @@ def test_create_resource_returns_created_envelope(monkeypatch) -> None:
 
     assert response.status_code == 201
     assert response.json()["data"]["name"] == "FastAPI"
+    app.dependency_overrides.clear()
 
 
 def test_save_resource_requires_csrf(monkeypatch) -> None:
@@ -250,6 +310,51 @@ def test_enrich_resource_requires_csrf(monkeypatch) -> None:
     monkeypatch.setattr(resource_routes, "get_resource_by_id", lambda **_: resource_stub)
 
     response = client.post(f"/api/resources/{resource_stub.id}/enrich")
+
+    assert response.status_code == 403
+    assert response.json()["error"]["code"] == "forbidden"
+    app.dependency_overrides.clear()
+
+
+def test_upload_cover_image_requires_csrf(monkeypatch) -> None:
+    from technical_resource_api.api.routes import resources as resource_routes
+
+    now = datetime.now()
+    resource_stub = SimpleNamespace(
+        id=uuid4(),
+        name="Repo",
+        normalized_name="repo",
+        resource_type="repository",
+        source_type="github",
+        source_url="https://github.com/example/repo",
+        normalized_source_url="https://github.com/example/repo",
+        summary="Summary",
+        aliases=[],
+        official_site_url=None,
+        technical_overview="",
+        use_cases="",
+        advantages="",
+        limitations="",
+        pricing_model=None,
+        platform_support=[],
+        metadata_snapshot={},
+        metadata_enriched=False,
+        search_document="Repo",
+        public_tags=[],
+        public_state=None,
+        cover_image_url=None,
+        created_at=now,
+        updated_at=now,
+        deleted_at=None,
+    )
+
+    app.dependency_overrides[get_current_user_entity] = lambda: SimpleNamespace(id=uuid4())
+    monkeypatch.setattr(resource_routes, "get_resource_by_id", lambda **_: resource_stub)
+
+    response = client.post(
+        f"/api/resources/{resource_stub.id}/cover-image",
+        files={"cover_image": ("cover.png", b"fake", "image/png")},
+    )
 
     assert response.status_code == 403
     assert response.json()["error"]["code"] == "forbidden"

@@ -6,6 +6,7 @@ import { ImportWorkspace } from "@/components/import-workspace";
 import {
   commitImport,
   commitLibraryImport,
+  getCurrentUser,
   previewLibraryImport,
   validateImport,
 } from "@/lib/api";
@@ -29,6 +30,7 @@ vi.mock("@/lib/api", () => ({
   ApiRequestError: class extends Error {},
   commitImport: vi.fn(),
   commitLibraryImport: vi.fn(),
+  getCurrentUser: vi.fn(),
   previewLibraryImport: vi.fn(),
   validateImport: vi.fn(),
 }));
@@ -42,8 +44,10 @@ describe("ImportWorkspace", () => {
   beforeEach(() => {
     vi.mocked(commitImport).mockReset();
     vi.mocked(commitLibraryImport).mockReset();
+    vi.mocked(getCurrentUser).mockReset();
     vi.mocked(previewLibraryImport).mockReset();
     vi.mocked(validateImport).mockReset();
+    document.cookie = "trr_csrf_token=;";
   });
 
   it("generates a prompt from seed information", async () => {
@@ -160,6 +164,21 @@ describe("ImportWorkspace", () => {
   });
 
   it("previews a library zip import", async () => {
+    document.cookie = "trr_csrf_token=test-token";
+    vi.mocked(getCurrentUser).mockResolvedValue({
+      data: {
+        id: "user-1",
+        email: "tester@example.com",
+        immutable_handle: "tester-user",
+        display_name: "Tester",
+        avatar_url: null,
+        role: "member",
+        created_at: "2026-04-17T00:00:00Z",
+        updated_at: "2026-04-17T00:00:00Z",
+      },
+      error: null,
+      meta: null,
+    });
     vi.mocked(previewLibraryImport).mockResolvedValue({
       resource_count: 2,
       personal_entry_count: 2,
@@ -194,6 +213,21 @@ describe("ImportWorkspace", () => {
   });
 
   it("supports overwrite mode for library zip import", async () => {
+    document.cookie = "trr_csrf_token=test-token";
+    vi.mocked(getCurrentUser).mockResolvedValue({
+      data: {
+        id: "user-1",
+        email: "tester@example.com",
+        immutable_handle: "tester-user",
+        display_name: "Tester",
+        avatar_url: null,
+        role: "member",
+        created_at: "2026-04-17T00:00:00Z",
+        updated_at: "2026-04-17T00:00:00Z",
+      },
+      error: null,
+      meta: null,
+    });
     vi.mocked(previewLibraryImport).mockResolvedValue({
       resource_count: 1,
       personal_entry_count: 1,

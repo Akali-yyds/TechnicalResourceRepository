@@ -30,6 +30,7 @@ class AdminInviteResponse(AdminBaseModel):
 class AdminRegisterRequest(BaseModel):
     invite_token: str = Field(min_length=12, max_length=255)
     email: EmailStr
+    immutable_handle: str = Field(min_length=3, max_length=80)
     display_name: str = Field(min_length=1, max_length=120)
     password: str = Field(min_length=8, max_length=128)
 

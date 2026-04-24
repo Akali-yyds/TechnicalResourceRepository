@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { EmptyState } from "@/components/empty-state";
-import { ResourceAdminActions } from "@/components/resource-admin-actions";
 import { ResourceCard } from "@/components/resource-card";
 import { ResourceFilterPanel } from "@/components/resource-filter-panel";
 import { getResources, getTags } from "@/lib/api";
@@ -25,11 +24,11 @@ export default async function ResourcesPage({ searchParams }: PageProps) {
   const tags = tagsResponse?.data ?? [];
 
   return (
-    <div className="grid gap-6 pb-10 2xl:grid-cols-[360px_minmax(0,1fr)] xl:pb-14">
+    <div className="grid items-start gap-6 pb-10 2xl:grid-cols-[360px_minmax(0,1fr)] xl:pb-14">
       <ResourceFilterPanel
         eyebrow="Search Console"
         title="公共资源库筛选器"
-        description="资源库默认展示公共资源。你可以按关键词、排序、资源类型、来源类型和标签分面快速缩小范围。"
+        description="资源库默认展示已经进入公共资源库的资源。你可以按关键词、排序、资源类型、来源类型和标签分面快速缩小范围。"
         action="/resources"
         paramsRecord={resolvedSearchParams}
         tags={tags}
@@ -38,23 +37,24 @@ export default async function ResourcesPage({ searchParams }: PageProps) {
 
       <section className="space-y-5">
         <header className="animated-entry cut-corner-panel rounded-[30px] p-6" data-delay="2">
-          <div className="flex flex-col gap-3 xl:flex-row xl:items-end xl:justify-between">
-            <div>
-              <p className="eyebrow mb-2 text-[0.68rem]">Resource Explorer</p>
-              <h2 className="text-3xl font-semibold text-white">公共资源库</h2>
-              <p className="mt-3 max-w-3xl text-sm leading-7 text-white/64">
-                这里展示已经进入公共资源库的资源，你可以进一步加入个人库继续做个人层判断与沉淀。
-              </p>
+          <div className="flex flex-col gap-5">
+            <div className="flex flex-col gap-3 xl:flex-row xl:items-end xl:justify-between">
+              <div>
+                <p className="eyebrow mb-2 text-[0.68rem]">Resource Explorer</p>
+                <h2 className="text-3xl font-semibold text-white">公共资源库</h2>
+                <p className="mt-3 max-w-3xl text-sm leading-7 text-white/64">
+                  这里展示已经公开发布的资源。你可以查看详情，或直接加入个人库继续沉淀自己的判断。
+                </p>
+              </div>
+              <span className="chip is-accent">{resourcesResponse?.meta?.total ?? resources.length} 条结果</span>
             </div>
-            <span className="chip is-accent">{resourcesResponse?.meta?.total ?? resources.length} 条结果</span>
-          </div>
 
-          <div className="mt-5 flex flex-wrap gap-3">
-            <Link href="/import" className="ghost-button min-h-0 px-4 py-2 text-sm">
-              导入新的公共候选资源
-            </Link>
-            <ResourceAdminActions />
-            <span className="chip">列表中可直接加入个人库</span>
+            <div className="mt-1 flex flex-wrap gap-3">
+              <Link href="/import" className="ghost-button min-h-0 px-4 py-2 text-sm">
+                导入新的候选资源
+              </Link>
+              <span className="chip">列表中可直接加入个人库</span>
+            </div>
           </div>
         </header>
 

@@ -37,6 +37,7 @@ export type TagMergeRequest = {
 export type UserResponse = components["schemas"]["UserResponse"] & {
   role: "member" | "admin";
 };
+export type UserProfileUpdateRequest = components["schemas"]["UserProfileUpdateRequest"];
 export type AdminUserSummary = UserResponse & {
   admin_invite_count: number;
 };

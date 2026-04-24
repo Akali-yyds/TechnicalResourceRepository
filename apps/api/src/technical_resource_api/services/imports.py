@@ -7,12 +7,13 @@ from technical_resource_api.schemas.imports import ImportPreview, QuickImportReq
 from technical_resource_api.schemas.resources import ResourceCreateRequest
 from technical_resource_api.schemas.tags import ResourceTagInput
 from technical_resource_api.services.resources import (
-    apply_admin_import_state,
     create_owned_resource_entry,
     create_resource,
     get_duplicate_resource,
+    get_user_resource_entry,
     normalize_resource_name,
     normalize_source_url,
+    save_resource_to_personal_library,
 )
 
 
@@ -41,6 +42,7 @@ def quick_import_to_create_request(payload: QuickImportRequest) -> ResourceCreat
         source_type=payload.source_type,
         source_url=payload.source_url,
         official_site_url=None,
+        cover_image_url=None,
         summary=payload.summary,
         technical_overview="",
         use_cases="",
@@ -64,6 +66,7 @@ def contract_to_create_request(payload: ResourceImportContract) -> ResourceCreat
         source_type=payload.source_type,
         source_url=payload.source_url,
         official_site_url=str(payload.official_site_url) if payload.official_site_url else None,
+        cover_image_url=None,
         summary=payload.summary,
         technical_overview=payload.technical_overview,
         use_cases=payload.use_cases,
@@ -84,13 +87,44 @@ def contract_to_create_request(payload: ResourceImportContract) -> ResourceCreat
     )
 
 
-def import_resource_contract(*, session, payload: ResourceImportContract, actor: User):
-    preview = build_import_preview(session=session, payload=payload)
-    if preview.duplicate_detected:
-        raise ConflictError("A resource with the same normalized source URL already exists")
-    resource = create_resource(session=session, payload=contract_to_create_request(payload))
-    if actor.role == UserRole.ADMIN:
-        return apply_admin_import_state(session=session, resource=resource)
+def attach_existing_resource_for_actor(*, session, actor: User, resource):
+    existing_entry = get_user_resource_entry(session=session, user=actor, resource_id=resource.id)
+    if existing_entry is not None:
+        return resource
 
+    if resource.public_state is not None and resource.public_state.is_public:
+        save_resource_to_personal_library(session=session, user=actor, resource=resource)
+        return resource
+
+    raise ConflictError("A resource with the same normalized source URL already exists")
+
+
+def finalize_imported_resource(*, session, actor: User, resource):
     create_owned_resource_entry(session=session, user=actor, resource=resource)
     return resource
+
+
+def import_resource_create_request(*, session, payload: ResourceCreateRequest, actor: User):
+    normalized_source_url = normalize_source_url(payload.source_url)
+    duplicate = get_duplicate_resource(
+        session=session,
+        resource_type=payload.resource_type,
+        normalized_source_url=normalized_source_url,
+    )
+    if duplicate is not None:
+        return attach_existing_resource_for_actor(session=session, actor=actor, resource=duplicate)
+
+    try:
+        resource = create_resource(session=session, payload=payload, uploader=actor)
+    except ValueError as exc:
+        raise ConflictError(str(exc)) from exc
+
+    return finalize_imported_resource(session=session, actor=actor, resource=resource)
+
+
+def import_resource_contract(*, session, payload: ResourceImportContract, actor: User):
+    return import_resource_create_request(
+        session=session,
+        payload=contract_to_create_request(payload),
+        actor=actor,
+    )

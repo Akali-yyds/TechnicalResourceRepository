@@ -13,9 +13,15 @@ from technical_resource_api.models import User
 from technical_resource_api.models.enums import UserRole
 from technical_resource_api.schemas.admin import AdminRegisterRequest
 from technical_resource_api.schemas.common import ApiResponse
-from technical_resource_api.schemas.auth import AuthSessionResponse, LoginRequest, RegisterRequest, UserResponse
+from technical_resource_api.schemas.auth import (
+    AuthSessionResponse,
+    LoginRequest,
+    RegisterRequest,
+    UserProfileUpdateRequest,
+    UserResponse,
+)
 from technical_resource_api.services.admin import get_admin_invite_by_token, register_admin_with_invite
-from technical_resource_api.services.auth import authenticate_user, get_user_by_id, register_user
+from technical_resource_api.services.auth import authenticate_user, get_user_by_id, register_user, update_user_profile
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 settings = get_settings()
@@ -80,6 +86,22 @@ def get_current_user_entity(
     return user
 
 
+def get_optional_current_user_entity(
+    request: Request,
+    session: Session = Depends(get_session),
+) -> User | None:
+    access_token = request.cookies.get(settings.access_cookie_name)
+    if not access_token:
+        return None
+
+    try:
+        user_id = decode_access_token(access_token)
+    except Exception:  # noqa: BLE001
+        return None
+
+    return get_user_by_id(session=session, user_id=user_id)
+
+
 def get_current_user(current_user: User = Depends(get_current_user_entity)) -> UserResponse:
     return UserResponse.model_validate(current_user)
 
@@ -122,6 +144,7 @@ def register_admin_endpoint(
             invite=invite,
             payload=RegisterRequest(
                 email=payload.email,
+                immutable_handle=payload.immutable_handle,
                 display_name=payload.display_name,
                 password=payload.password,
             ),
@@ -161,3 +184,19 @@ def logout_endpoint(
 @router.get("/me", response_model=ApiResponse[UserResponse])
 def me_endpoint(current_user: UserResponse = Depends(get_current_user)) -> ApiResponse[UserResponse]:
     return ok_response(data=current_user)
+
+
+@router.patch("/profile", response_model=ApiResponse[UserResponse])
+def update_profile_endpoint(
+    payload: UserProfileUpdateRequest,
+    session: Session = Depends(get_session),
+    current_user: User = Depends(get_current_user_entity),
+    _: None = Depends(require_csrf),
+) -> ApiResponse[UserResponse]:
+    user = update_user_profile(
+        session=session,
+        user=current_user,
+        display_name=payload.display_name,
+        avatar_url=payload.avatar_url,
+    )
+    return ok_response(data=UserResponse.model_validate(user))

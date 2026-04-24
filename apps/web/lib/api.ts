@@ -24,6 +24,7 @@ import type {
   TagMergeRequest,
   TagResponse,
   TagUpdateRequest,
+  UserProfileUpdateRequest,
   ResourceUpdateRequest,
   UserRoleUpdateRequest,
   UserResourceSummary,
@@ -39,6 +40,9 @@ const CSRF_HEADER_NAME = "X-CSRF-Token";
 type Primitive = string | number | boolean;
 
 type QueryParams = Record<string, Primitive | Primitive[] | null | undefined>;
+type AuthRequiredDetail = {
+  message: string;
+};
 
 export class ApiRequestError extends Error {
   code?: string;
@@ -50,6 +54,18 @@ export class ApiRequestError extends Error {
     this.code = options?.code;
     this.details = options?.details;
   }
+}
+
+function notifyAuthRequired(message: string): void {
+  if (typeof window === "undefined") {
+    return;
+  }
+
+  window.dispatchEvent(
+    new CustomEvent<AuthRequiredDetail>("trr:auth-required", {
+      detail: { message },
+    }),
+  );
 }
 
 function getCsrfHeaders(): Record<string, string> {
@@ -66,7 +82,7 @@ function getApiBaseUrl(): string {
     return `${window.location.protocol}//${window.location.hostname}:8000`;
   }
 
-  return "http://localhost:8000";
+  return "http://127.0.0.1:8000";
 }
 
 function buildUrl(path: string, query?: QueryParams): string {
@@ -113,6 +129,9 @@ async function requestEnvelope<T>(
   }
 
   const payload = (await response.json()) as ApiEnvelope<T>;
+  if (response.status === 401 || payload.error?.code === "authentication_required") {
+    notifyAuthRequired(payload.error?.message ?? "Authentication required");
+  }
   if (!response.ok || payload.error) {
     throw new ApiRequestError(payload.error?.message ?? "Request failed", {
       code: payload.error?.code,
@@ -143,6 +162,17 @@ export async function getResources(
 
 export async function getResource(resourceId: string): Promise<ApiEnvelope<ResourceResponse> | null> {
   return safeRequestEnvelope<ResourceResponse>(`/api/resources/${resourceId}`);
+}
+
+export async function getSimilarResources(
+  resourceId: string,
+  limit = 6,
+): Promise<ApiEnvelope<ResourceSummary[]> | null> {
+  return safeRequestEnvelope<ResourceSummary[]>(
+    `/api/resources/${resourceId}/similar`,
+    undefined,
+    { limit },
+  );
 }
 
 export async function getTags(query?: {
@@ -265,6 +295,7 @@ export async function login(payload: { email: string; password: string }): Promi
 
 export async function register(payload: {
   email: string;
+  immutable_handle: string;
   display_name: string;
   password: string;
 }): Promise<AuthSessionResponse> {
@@ -283,6 +314,7 @@ export async function register(payload: {
 export async function registerAdmin(payload: {
   invite_token: string;
   email: string;
+  immutable_handle: string;
   display_name: string;
   password: string;
 }): Promise<AuthSessionResponse> {
@@ -306,6 +338,20 @@ export async function logout(): Promise<void> {
       ...getCsrfHeaders(),
     },
   });
+}
+
+export async function updateProfile(payload: UserProfileUpdateRequest): Promise<UserResponse> {
+  const response = await requestEnvelope<UserResponse>("/api/auth/profile", {
+    method: "PATCH",
+    credentials: "include",
+    headers: {
+      "Content-Type": "application/json",
+      ...getCsrfHeaders(),
+    },
+    body: JSON.stringify(payload),
+  });
+
+  return response.data as UserResponse;
 }
 
 export async function quickImport(payload: QuickImportRequest): Promise<ResourceResponse> {
@@ -438,6 +484,25 @@ export async function updateResource(
       ...getCsrfHeaders(),
     },
     body: JSON.stringify(payload),
+  });
+
+  return response.data as ResourceResponse;
+}
+
+export async function uploadResourceCoverImage(
+  resourceId: string,
+  file: File,
+): Promise<ResourceResponse> {
+  const formData = new FormData();
+  formData.append("cover_image", file);
+
+  const response = await requestEnvelope<ResourceResponse>(`/api/resources/${resourceId}/cover-image`, {
+    method: "POST",
+    credentials: "include",
+    headers: {
+      ...getCsrfHeaders(),
+    },
+    body: formData,
   });
 
   return response.data as ResourceResponse;

@@ -36,7 +36,9 @@ class Resource(UUIDPrimaryKeyMixin, TimestampMixin, SearchDocumentMixin, Base):
     source_type: Mapped[SourceType] = mapped_column(enum_column(SourceType), nullable=False, index=True)
     source_url: Mapped[str] = mapped_column(String(1024), nullable=False)
     normalized_source_url: Mapped[str] = mapped_column(String(1024), nullable=False, index=True)
+    uploader_user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"), nullable=True, index=True)
     official_site_url: Mapped[str | None] = mapped_column(String(1024), nullable=True)
+    cover_image_url: Mapped[str | None] = mapped_column(String(2048), nullable=True)
     summary: Mapped[str] = mapped_column(Text, default="", nullable=False)
     technical_overview: Mapped[str] = mapped_column(Text, default="", nullable=False)
     use_cases: Mapped[str] = mapped_column(Text, default="", nullable=False)
@@ -54,6 +56,7 @@ class Resource(UUIDPrimaryKeyMixin, TimestampMixin, SearchDocumentMixin, Base):
         uselist=False,
         cascade="all, delete-orphan",
     )
+    uploader = relationship("User", back_populates="uploaded_resources")
     public_tags = relationship(
         "ResourceTagAssignment",
         back_populates="resource",
@@ -74,6 +77,12 @@ class Resource(UUIDPrimaryKeyMixin, TimestampMixin, SearchDocumentMixin, Base):
         back_populates="resource",
         cascade="all, delete-orphan",
     )
+
+    @property
+    def uploader_handle(self) -> str | None:
+        if self.uploader is None:
+            return None
+        return self.uploader.immutable_handle
 
 
 class ResourcePublicState(UUIDPrimaryKeyMixin, TimestampMixin, Base):

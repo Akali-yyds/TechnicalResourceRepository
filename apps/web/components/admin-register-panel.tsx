@@ -9,6 +9,7 @@ export function AdminRegisterPanel() {
   const [form, setForm] = useState({
     invite_token: searchParams.get("token") ?? "",
     email: searchParams.get("email") ?? "",
+    immutable_handle: "",
     display_name: "",
     password: "",
   });
@@ -40,7 +41,7 @@ export function AdminRegisterPanel() {
         <p className="eyebrow mb-3 text-[0.68rem]">Admin Onboarding</p>
         <h1 className="text-4xl font-semibold text-white sm:text-5xl">独立管理员注册入口</h1>
         <p className="mt-4 max-w-3xl text-sm leading-8 text-white/66">
-          这个入口只用于被邀请的管理员。使用后台生成的邀请链接后，填写昵称和密码即可开通管理员账号。
+          这个入口只用于被邀请的管理员。使用后台生成的邀请链接后，填写唯一名称、昵称和密码即可开通管理员账号。
         </p>
       </section>
 
@@ -60,7 +61,13 @@ export function AdminRegisterPanel() {
           />
           <input
             className="form-input"
-            placeholder="显示名称"
+            placeholder="唯一名称（公开显示）"
+            value={form.immutable_handle}
+            onChange={(event) => setForm((current) => ({ ...current, immutable_handle: event.target.value }))}
+          />
+          <input
+            className="form-input"
+            placeholder="昵称"
             value={form.display_name}
             onChange={(event) => setForm((current) => ({ ...current, display_name: event.target.value }))}
           />
@@ -74,7 +81,14 @@ export function AdminRegisterPanel() {
           <button
             type="button"
             className="primary-button"
-            disabled={isPending || !form.invite_token || !form.email || !form.display_name || !form.password}
+            disabled={
+              isPending ||
+              !form.invite_token ||
+              !form.email ||
+              !form.immutable_handle ||
+              !form.display_name ||
+              !form.password
+            }
             onClick={handleRegister}
           >
             {isPending ? "正在开通..." : "开通管理员账号"}

@@ -2,6 +2,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.exceptions import RequestValidationError
+from fastapi.staticfiles import StaticFiles
 
 from technical_resource_api.api import api_router
 from technical_resource_api.core import DomainError, configure_logging, get_settings
@@ -16,6 +17,8 @@ app = FastAPI(
 )
 
 settings = get_settings()
+media_root = settings.media_root.resolve()
+media_root.mkdir(parents=True, exist_ok=True)
 
 app.add_middleware(
     CORSMiddleware,
@@ -25,6 +28,7 @@ app.add_middleware(
     allow_headers=["Authorization", "Content-Type", "X-CSRF-Token"],
 )
 
+app.mount(settings.media_url_path, StaticFiles(directory=media_root), name="media")
 app.include_router(api_router)
 
 
